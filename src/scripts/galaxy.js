@@ -9,7 +9,7 @@
 // Paused while the tab is hidden; devicePixelRatio capped at 2. Colours come from tokens.css.
 import { mulberry, approach, smooth, rgb, color, still } from './space.js';
 
-const O = { density: 0.00048, drift: 0.012, parallax: 0.34, starBoost: 1, twinkle: 1, twinkleRate: 1.6, glints: 0.07, base: 0.27, sparse: 0.54, radius: 300, tilt: 1, pull: -1 };
+const O = { density: 0.00048, drift: 0.012, parallax: 0.34, starBoost: 1, twinkle: 1.25, twinkleRate: 2.2, glints: 0.12, base: 0.27, sparse: 0.54, radius: 300, tilt: 1, pull: -1 };
 const METEOR_GAP = [6, 14]; // seconds between shooting stars
 const BEND_REACH = 120;     // px outside the rim where stars smear toward it
 
@@ -186,7 +186,8 @@ export function starfield(canvas, hole) {
       const vis = smooth((o.sparse + (1 - o.sparse) * L - s.q) / 0.12 + 0.5);
       if (vis <= 0.01) continue;
       let boost = o.starBoost * (0.75 + 1.0 * L);
-      if (!s.glint) lit = 1 - s.amp * (0.4 + 0.9 * L) * (1 - k);
+      // Twinkle across the whole sky, a little deeper where it is rich (owner, 2026-11-26); never below zero.
+      if (!s.glint) lit = Math.max(0.04, 1 - s.amp * (0.7 + 0.6 * L) * (1 - k));
       if (lensK) boost *= 1 + 0.7 * lensK;
       ctx.globalAlpha = Math.min(1, s.a * lit * boost * vis);
       if (bend) { drawSmear(s, px, py, bend); continue; }

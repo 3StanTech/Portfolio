@@ -117,7 +117,7 @@ export function startHole() {
   const interior = well(inCtx, inCv, pal, schedule);
 
   // ---------- Per-frame ----------
-  let raf = 0, last = performance.now(), t = 0, speed = 0, lastSY = scrollY;
+  let raf = 0, last = performance.now(), t = 0, speed = 0, fall = 0, lastSY = scrollY;
   const visible = (r) => { const top = r.top - scrollY; return top < innerHeight + 40 && top + r.h > -40; };
 
   // A soft band of one pre-rendered layer, centred at u (0..1 across the width).
@@ -190,6 +190,8 @@ export function startHole() {
     if (!frozen) t += dt;
     const v = Math.abs(scrollY - lastSY) / dt; lastSY = scrollY;
     speed = frozen ? 0 : approach(speed, clamp(v / 1600, 0, 1), 0.2, dt);
+    // The interior's own scroll speed: quicker and more sensitive than the rim's heat (owner, 2026-11-26).
+    fall = frozen ? 0 : approach(fall, clamp(v / 1100, 0, 1), 0.12, dt);
     for (const r of rims) {
       const p = (r.apex - scrollY) / vh;
       // Crossing: fires when the rim passes the middle of the screen, once per pass. It re-arms
@@ -204,7 +206,7 @@ export function startHole() {
       if (visible(r)) drawRim(r, dt, frozen);
     }
     const info = view();
-    if (info) interior.draw(info, dt, frozen, speed);
+    if (info) interior.draw(info, dt, frozen, fall);
     if (!frozen) schedule();
   }
   // The visible part of the interior, in viewport px.
@@ -307,9 +309,10 @@ function well(ctx, cv, pal, onChange) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   };
-  // The counts are set so one screen around the centre shows a quarter more points than the
-  // earlier one-screen field did (owner, 2026-11-18): that field's count times its on-screen
-  // share, over this field's share; capped for the longest pages. rebuild: a new width makes a
+  // The counts are set so one screen around the centre shows two and a half times the points
+  // (dust: 1.9 times) the earlier one-screen field did (owner, 2026-11-18; doubled 2026-11-26):
+  // that field's count times its on-screen share, over this field's share; capped for the
+  // longest pages. rebuild: a new width makes a
   // new field; otherwise the points in flight are kept and some are added or dropped, so
   // nothing jumps (added ones fade in, or appear at once when the interior is still).
   const recount = (rebuild) => {
@@ -317,8 +320,8 @@ function well(ctx, cv, pal, onChange) {
     const cw = bcw, ch = bch, RmView = Math.hypot(cw, ch) / 2 + 40, was = clamp(Math.round(cw * ch * 0.00012), 60, 200);
     const sv = steady(RmView, starPull, 12, cw, ch), sf = steady(Rm, starPull, 12, cw, ch);
     const dv = steady(RmView, dustPull, 10, cw, ch), df = steady(Rm, dustPull, 10, cw, ch);
-    const n = clamp(Math.round(1.25 * was * sv.share / sf.share), 75, 1000);
-    const nd = clamp(Math.round(1.25 * was * 1.8 * dv.share / df.share), 135, 1800);
+    const n = clamp(Math.round(2.5 * was * sv.share / sf.share), 150, 2000);
+    const nd = clamp(Math.round(1.9 * was * 1.8 * dv.share / df.share), 200, 2700);
     const star = () => spawn({ z: rand(), v: 4 + 10 * rand(), c: rand() > 0.82 ? 'steelLight' : rand() > 0.9 ? 'r3' : 'white' }, false, sf.sample);
     const mote = () => spawn({ z: rand(), v: 2 + 3 * rand(), s: 0.7 + rand() * 1.3, a: 0.08 + 0.16 * rand() }, false, df.sample);
     const age = still() ? 5 : 0;
@@ -348,7 +351,7 @@ function well(ctx, cv, pal, onChange) {
       const { cx, cy } = info;
       ctx.lineCap = 'round';
       for (const d of dust) {
-        if (!frozen) { d.th += dt * 0.05 * (Rm / (d.r + 90)) ** 0.8; d.r -= dt * d.v * (0.5 + d.r / Rm) * (1 + 2 * speed); d.age += dt; if (d.r < 10) spawn(d, true); }
+        if (!frozen) { d.th += dt * 0.05 * (Rm / (d.r + 90)) ** 0.8; d.r -= dt * d.v * (0.5 + d.r / Rm) * (1 + 6 * speed); d.age += dt; if (d.r < 10) spawn(d, true); }
         const x = cx + Math.cos(d.th) * d.r, y = cy + Math.sin(d.th) * d.r * 0.82;
         if (y < info.y0 - 4 || y > info.y1 + 4 || x < -4 || x > 2 * cx + 4) continue;
         ctx.globalAlpha = d.a * smooth(d.r / 90) * smooth(d.age / 2); ctx.fillStyle = `rgb(${pal.r3})`;
@@ -357,7 +360,7 @@ function well(ctx, cv, pal, onChange) {
       for (const s of stars) {
         if (!frozen) {
           const pull = 1.4 * (0.6 + 1.6 * (1 - s.r / Rm) ** 2);
-          s.r -= dt * s.v * pull * (1 + 5 * speed); s.age += dt;
+          s.r -= dt * s.v * pull * (1 + 14 * speed); s.age += dt;
           if (s.r < 12) spawn(s, true);
         }
         const ux = s.ux, uy = s.uy, x = cx + ux * s.r, y = cy + uy * s.r;
