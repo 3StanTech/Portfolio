@@ -1,14 +1,14 @@
 ---
 title: "Fundsicles: Expense Tracker"
 slug: fundsicles
-kind: personal
+kind: commercial
 group: systems
 displayOrder: 3
-clientType: Personal finance tracker (public demo)
+clientType: Expense tracker (public demo)
 stack: [React, TypeScript, Vite, Firebase, Firestore]
 year: 2026
 summary: >-
-  A personal-finance app built to distinguish actual spending from money moved
+  A finance app built to distinguish actual spending from money moved
   between accounts. I kept amounts exact to the centavo, excluded
   transfers and pending entries from cash-flow totals, and used database
   aggregates for the production dashboard rather than its limited transaction
@@ -29,7 +29,7 @@ caseStudy:
     moved between your own accounts.
   facts:
     - { label: Role, value: Solo full-stack developer }
-    - { label: Type, value: Personal project }
+    - { label: Type, value: Commercial project }
     - { label: Built, value: Aug–Oct 2026 }
     - { label: Stack, value: "React, TypeScript, Vite, Supabase. Demo: Firebase" }
   problem: >-

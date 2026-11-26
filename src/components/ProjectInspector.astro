@@ -11,13 +11,12 @@ type Project = CollectionEntry<'projects'>;
 type Group = Project['data']['group'];
 
 interface Props {
-  groups: { group: Group; title: string; projects: Project[] }[];
+  groups: { title: string; projects: Project[] }[];
 }
 
 const { groups } = Astro.props;
-// Short tag per group, shown first in each sheet's tag row.
-const tags: Record<Group, string> = { systems: 'App', websites: 'Website', small: 'Personal' };
-const ordered = groups.flatMap((g) => g.projects.map((project) => ({ project, group: g.group })));
+const formatTags: Partial<Record<Group, string>> = { systems: 'App', websites: 'Website' };
+const ordered = groups.flatMap(({ projects }) => projects);
 ---
 <div class="ins" data-ins>
   <div class="ins-side">
@@ -48,8 +47,9 @@ const ordered = groups.flatMap((g) => g.projects.map((project) => ({ project, gr
       </div>
     </div>
 
-    {ordered.map(({ project, group }, i) => {
+    {ordered.map((project, i) => {
       const d = project.data;
+      const formatTag = formatTags[d.group];
       const liveLabel = d.liveLabel ?? 'View site';
       return (
         <article class="ins-build" id={d.slug} data-slug={d.slug} aria-labelledby={`${d.slug}-title`}>
@@ -62,8 +62,8 @@ const ordered = groups.flatMap((g) => g.projects.map((project) => ({ project, gr
           </div>
           <div class="ins-body glass" data-kind="dark" data-tier="thick" data-adapt="card">
             <p class="ins-tags">
-              <span class="tag">{tags[group]}</span>
-              <span>{d.kind === 'commercial' ? 'Commercial' : 'Personal'}</span>
+              {formatTag && <span class="tag">{formatTag}</span>}
+              <span class:list={{ tag: !formatTag }}>{d.kind === 'commercial' ? 'Commercial' : 'Independent'}</span>
               <span>{d.year}</span>
             </p>
             <h2 class="ins-title" id={`${d.slug}-title`}>{d.title}</h2>

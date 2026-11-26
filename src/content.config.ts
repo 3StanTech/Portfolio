@@ -9,7 +9,7 @@ const projects = defineCollection({
       title: z.string(),
       slug: z.string(),
       kind: z.enum(['commercial', 'personal']),
-      /** Projects Inspector group (list label and short tag). Independent of `kind`, which drives the Commercial/Personal label in the panel and modal. */
+      /** Controls index placement and format tags. `kind` drives the Commercial/Independent label. */
       group: z.enum(['systems', 'websites', 'small']),
       /** Present only for projects with a /projects/<slug>/ case study. */
       caseStudy: z.object({

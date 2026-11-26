@@ -4,7 +4,7 @@ slug: bubu-workout
 kind: personal
 group: small
 displayOrder: 9
-clientType: Personal training-plan site
+clientType: Workout planner
 stack:
   - Single-file HTML
   - CSS
@@ -13,7 +13,7 @@ liveUrl: https://beautiful-bubu-workout.vercel.app/
 repoUrl: https://github.com/3StanTech/Workout-Site
 year: 2026
 summary: >-
-  A personal workout site that combines weekly routines with a lightweight
+  A workout site that combines weekly routines with a lightweight
   training log. I keyed saved entries by plan, day, and exercise, so switching
   routines keeps each exercise's history separate. Browser storage preserves
   plan names, logged weights, and repetitions on the same browser without an

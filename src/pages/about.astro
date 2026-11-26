@@ -6,27 +6,6 @@ import Closer from '../components/Closer.astro';
 import profilePhoto from '../assets/tristan-profile-centered.png';
 import { contact } from '../data/contact';
 
-const principles = [
-  {
-    title: 'Clear offer',
-    body: 'The page should explain what the business does, who it helps, and what visitors should do next without wasting time.',
-    projectName: "Herminia's Food",
-    evidenceHref: 'https://herminias-food.vercel.app/',
-  },
-  {
-    title: 'Fast, portable build',
-    body: 'Lean HTML, CSS, JavaScript, and Astro keep the site quick on mobile and easy to move between practical hosting options.',
-    projectName: 'Justdiz Preproductions',
-    evidenceHref: 'https://justdiz-preproductions.vercel.app/',
-  },
-  {
-    title: 'Room to grow',
-    body: 'The first version stays focused, with enough structure to grow into richer content or a custom system when the business needs it.',
-    projectName: 'Omni-Reviewer',
-    evidenceHref: 'https://omni-reviewer-demo.web.app/',
-  },
-];
-
 const stackGroups = [
   { label: 'Languages', items: ['Python', 'JavaScript', 'TypeScript', 'HTML', 'CSS', 'SQL'] },
   { label: 'Frontend', items: ['React', 'Next.js', 'Astro', 'Tailwind CSS'] },
@@ -117,23 +96,5 @@ const values = [
     </div>
   </section>
 
-  <section class="pg-sec">
-    <div class="container">
-      <h2 class="sec-h" data-reveal>How I approach the work.</h2>
-      <div class="rows principles">
-        {principles.map((principle) => (
-          <article class="row" data-reveal>
-            <h3>{principle.title}</h3>
-            <div>
-              <p>{principle.body}</p>
-              <a class="link-go" href={principle.evidenceHref} target="_blank" rel="noopener" aria-label={`See it in ${principle.projectName} (opens in new tab)`}>
-                See it in → {principle.projectName}
-              </a>
-            </div>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-  <Closer kicker="Like how I work?" note="A plain email describing your business is enough. I reply within a day.">Tell me what your business <span class="accent">needs.</span></Closer>
+  <Closer note="A plain email describing your business is enough. I reply within a day.">Tell me what your business <span class="accent">needs.</span></Closer>
 </Base>

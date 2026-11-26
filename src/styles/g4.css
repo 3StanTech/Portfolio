@@ -256,7 +256,7 @@ html:not(.js) .ins-side, html:not(.js) .ins-top { display: none; }
 html:not(.js) .ins-build + .ins-build { margin-top: 56px; }
 html.js .ins:not(.is-ready) .ins-build:not(:first-of-type), html.js .ins:not(.is-ready) .ins-tabpanel + .ins-tabpanel { display: none; }
 .ins-side { position: sticky; top: 88px; }
-.ins-label { padding: 26px 0 10px 24px; font: 500 11.5px/1.2 var(--f-label); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 1px solid var(--hair); }
+.ins-label { padding: 26px 0 10px 24px; font: 500 11.5px/1.2 var(--f-label); letter-spacing: .07em; text-transform: uppercase; color: var(--amber); border-bottom: 1px solid var(--hair); }
 .ins-list > .ins-label:nth-child(2) { padding-top: 4px; }
 .ins-pick { width: 100%; display: grid; grid-template-columns: 1fr; align-items: center; padding: 14px 4px 14px 24px; text-align: left; border: 0; border-bottom: 1px solid var(--hair); background: none; cursor: pointer; position: relative; z-index: 1; color: inherit; font: inherit; }
 /* Each pick's hollow diamond sits exactly where the moving diamond (.pick-lens) rests, so
@@ -417,10 +417,6 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 /* The tech pills: amber text on the site's neutral hairline, shimmering on hover (fx.css). */
 .tech .pill { color: var(--amber-light); transition: color 200ms ease; }
 .tech .pill:hover { color: var(--amber-soft); }
-.principles .row { display: grid; grid-template-columns: minmax(180px, .38fr) minmax(0, 1fr); gap: 12px 32px; padding-block: 28px; }
-.principles h3 { font: 650 clamp(21px, 1rem + .6vw, 26px)/1.15 var(--f-display); letter-spacing: -.03em; }
-.principles .row > div { display: grid; gap: 14px; }
-.principles p { color: var(--ink-soft); font-size: 18px; line-height: 1.55; max-width: 56ch; text-wrap: pretty; }
 
 /* ------------------------------ 404 ------------------------------ */
 .nf { min-height: 78dvh; display: grid; align-content: center; padding-bottom: 96px; }
@@ -436,7 +432,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
   .about-intro .cta-row { justify-content: center; }
   .about-notes { margin-top: 48px; }
   .values { grid-template-columns: 1fr; }
-  .tech .row, .principles .row { grid-template-columns: 1fr; }
+  .tech .row { grid-template-columns: 1fr; }
   .pg-sec { padding: 48px 0; }
 }
 @media (max-width: 520px) {

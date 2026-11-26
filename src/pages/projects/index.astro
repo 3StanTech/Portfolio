@@ -12,18 +12,20 @@ type Group = Project['data']['group'];
 const projects: Project[] = (await getCollection('projects'))
   .sort((a: Project, b: Project) => a.data.displayOrder - b.data.displayOrder);
 
-// Group order and labels. Each group lists its projects by displayOrder.
-const groupOrder: { group: Group; title: string }[] = [
-  { group: 'systems', title: 'Apps and systems' },
-  { group: 'websites', title: 'Business websites' },
-  { group: 'small', title: 'Personal Projects & Commissions' },
+// Combine apps and websites in the index while keeping their individual tags.
+const groupOrder: { groups: Group[]; title: string }[] = [
+  { groups: ['systems', 'websites'], title: 'Client work' },
+  { groups: ['small'], title: 'Personal Projects & Commissions' },
 ];
 const groups = groupOrder
-  .map((entry) => ({ ...entry, projects: projects.filter((project) => project.data.group === entry.group) }))
+  .map(({ title, groups }) => ({
+    title,
+    projects: projects.filter((project) => groups.includes(project.data.group)),
+  }))
   .filter((entry) => entry.projects.length > 0);
 const headline = ['Built', 'for', 'the', 'people', 'who', 'use', 'them.'];
 ---
-<Base title="Projects | Tristan Dolfo" description="Projects by Tristan: full-stack apps and systems, business websites, and personal projects and commissions. Check them out, then try for yourself." canonical="/projects/">
+<Base title="Projects | Tristan Dolfo" description="Browse Tristan Dolfo's client work, independent projects, and commissions." canonical="/projects/">
   <section class="p-head" aria-labelledby="page-title">
     <div class="container inner" data-words-box>
       <p class="mono kicker" style="--fx-d: 0ms">{projects.length} builds</p>

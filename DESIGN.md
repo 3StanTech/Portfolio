@@ -327,9 +327,9 @@ at every width (lowered 162px on desktop, 88px more than before so the rim passe
 lower left end); the bottom spacing gives the same amount back, plus the line
 the old tile numbers filled, so the scope band does not move. The Hiring panel may touch the arc.
 
-The row is endless. home.js copies the nine tiles into a set before and a set after them
+The row is endless. home.js copies the tiles into a set before and a set after them
 (copies are `aria-hidden` and their links take `tabindex="-1"`, so Tab and screen readers
-meet nine tiles once while a visible copy still opens its build on click; they
+meet each tile once while a visible copy still opens its build on click; they
 are made in a windowless document so cloning starts no downloads, and a copy's capture loads
 only after its original has loaded or when the copy itself comes into view). Tiles snap to the
 centre: the full builds sit in the middle with equal slivers of their neighbours on both sides,
@@ -338,7 +338,7 @@ is on it, a position outside the real set shifts by exactly one set (identical p
 Paddles never disable; presses during a move add up. The edge effect ("dim-led depth"): a wide
 eased mask fades the row's own edges (nothing is painted over the galaxy), and a tile dims and
 settles back while it crosses either edge (scroll-linked; off under reduced motion and Save-Data).
-Without JavaScript the nine tiles stay a plain strip from the first one, with no paddles or tour button.
+Without JavaScript the tiles stay a plain strip from the first one, with no paddles or tour button.
 
 ### Projects (signature): the Spotlight Inspector
 A typographic index on the left, the capture as a large stage, the details on a glass sheet
@@ -346,11 +346,11 @@ over the capture (Stack and Outcome tabs, live link, case study, Project details
 ring, prev/next, a desktop/phone capture flip and `#slug` deep links. Without JavaScript every
 build is stacked and complete. The index has no numbers: each build has a hollow amber
 diamond where the moving diamond rests, and the moving one fills the hollow one for the build
-on show; titles line up with the group labels.
+on show; titles line up with the amber Client work and Personal Projects & Commissions labels.
 
 The sheet overlays the capture from 1080px. At 1079px and below it follows the capture in
 normal flow. The index stays beside the stage at 961–1079px; only this range reserves the
-tallest sheet height across all nine builds and both tabs at the current stage width, using
+tallest sheet height across all builds and both tabs at the current stage width, using
 `--ins-sheet-min-height`; measuring runs only while that range matches and again when it starts
 matching. Measurement does not reveal inactive builds or load their captures.
 At 960px and below the index stacks above the stage. Explicit index picks (including the
@@ -366,7 +366,8 @@ the "+" on touch); side by side the folded tiers share one height, and only the 
 ### About
 Portrait in a clear glass frame beside the heading, lede and contact buttons; the serif aside
 with the facts as rows; the six principles as two columns of diamond rows; the stack as rows
-of chips (amber text, shimmer on hover) in one frosted glass panel; the approach as rows with evidence links.
+of chips (amber text, shimmer on hover) in one frosted glass panel. The outgoing horizon sits
+between the tech stack and the contact section.
 
 ### Case studies
 Mono breadcrumb, left-aligned title and lede, a glass facts strip, glass action buttons, the

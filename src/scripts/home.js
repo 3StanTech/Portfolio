@@ -7,16 +7,18 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const saveData = document.documentElement.classList.contains('save-data');
 
 // ---------- Selected work rail ----------
-// The row is endless: the script copies the nine tiles into a set before and a set after
+// The row is endless: the script copies the tiles into a set before and a set after
 // them, starts on the real set, and when scrolling settles outside the middle set shifts by
 // exactly one set width (identical pixels, so nothing visibly moves). The browser still owns
 // the scroll, so swipe, trackpad, keys and the paddles all work in both directions. Copies
 // are hidden from screen readers and skipped by Tab, but a visible copy still opens its build
 // on click; their captures load only when the original has
-// loaded or the copy itself comes into view. Without this script the nine tiles stay a plain strip.
+// loaded or the copy itself comes into view. Without this script the tiles stay a plain strip.
 const rail = $('[data-rail]'), works = $('.works');
 if (rail && works) {
   const real = [...rail.children];
+  const count = real.length;
+  const copyLimit = Math.min(6, count);
   // Copies are made in a document with no window, where images never load: cloning a tile
   // in this page would start every capture's download at once, lazy or not.
   const scratch = document.implementation.createHTMLDocument('');
@@ -49,8 +51,8 @@ if (rail && works) {
   const setWidth = () => real[0].offsetLeft - before[0].offsetLeft;
   const base = () => real[0].offsetLeft + real[0].offsetWidth / 2 - rail.clientWidth / 2;
   const behavior = () => (reduce.matches || saveData ? 'instant' : 'smooth');
-  // pos is the centred tile, counted from the first real tile (the copies before it are -9
-  // to -1, after it 9 to 17). The paddles and the tour move pos and scroll to it; once the
+  // pos is the centred tile, counted from the first real tile. The copies before it
+  // have negative positions, and the ones after it start at count. Once the
   // row has arrived and no finger is on it, a pos outside the real set shifts by one set
   // (identical pixels). Presses during a move add up, kept inside the copies.
   const at = () => Math.round((rail.scrollLeft - base()) / step());
@@ -59,9 +61,9 @@ if (rail && works) {
   // Start with the first build as the leftmost full tile.
   rail.scrollTo({ left: base() + pos * step(), behavior: 'instant' });
   const wrap = () => {
-    if (pos >= 0 && pos <= 8) return;
+    if (pos >= 0 && pos < count) return;
     const d = pos < 0 ? 1 : -1;
-    pos += 9 * d; rail.scrollTo({ left: rail.scrollLeft + d * setWidth(), behavior: 'instant' });
+    pos += count * d; rail.scrollTo({ left: rail.scrollLeft + d * setWidth(), behavior: 'instant' });
   };
   const settled = () => {
     if (touching) return;
@@ -87,7 +89,7 @@ if (rail && works) {
   }));
   const go = (dir) => {
     if (!pending) pos = at();
-    pos = Math.min(14, Math.max(-6, pos + dir));
+    pos = Math.min(count - 1 + copyLimit, Math.max(-copyLimit, pos + dir));
     pending = true;
     rail.scrollTo({ left: base() + pos * step(), behavior: behavior() });
     if (behavior() === 'instant') settled();
