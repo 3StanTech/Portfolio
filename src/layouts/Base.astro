@@ -105,8 +105,8 @@ const { resumeHref } = contact;
       // Folding panels (Home process rail, Services tiers). On mouse and pen devices each panel's
       // open height is reserved, so folding never moves what is below it; on devices without
       // hover (opened by a tap on "+", folded by a second tap) nothing is reserved and the page
-      // grows when a panel opens. Runs here, before the first paint, so a panel never folds after
-      // the page is drawn (layout shift); site.js reruns it on fonts, load, width changes and
+      // grows when a panel opens. site.js measures after attaching handlers and again
+      // on fonts, load, width changes and
       // when hover support changes. Measured once open (html.rv-probe forces the open layout for
       // one synchronous read; hover devices only) and once folded (html.rv-ready turns folding
       // on): on hover devices the difference is the folded panel's bottom margin, and each group
@@ -147,7 +147,7 @@ const { resumeHref } = contact;
         panels[0].getBoundingClientRect();
         requestAnimationFrame(function () { root.classList.remove('rv-still'); });
       };
-      window.rvReserve();
+      // site.js starts folding once the controls are wired.
     </script>
     <footer class="container foot">
       <div>

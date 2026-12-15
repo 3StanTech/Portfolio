@@ -42,21 +42,39 @@ const browser = spawn(
   { stdio: 'ignore' },
 );
 
-const spawnFailed = new Promise((_, reject) => {
-  browser.once('error', (err) => reject(new Error(`Chrome not found at ${chrome}; set CHROME (${err.code || err.message})`)));
+const controller = new AbortController();
+const { signal } = controller;
+const deadline = setTimeout(() => controller.abort(new Error('Résumé generation timed out after 30s')), 30_000);
+const exited = new Promise(resolve => {
+  browser.once('error', err => {
+    controller.abort(new Error(`Chrome failed at ${chrome}; set CHROME (${err.code || err.message})`));
+    if (!browser.pid) resolve();
+  });
+  browser.once('exit', () => {
+    controller.abort(new Error('Chrome exited during printing'));
+    resolve();
+  });
 });
-spawnFailed.catch(() => {});
+let ws;
+const pending = new Map();
+const aborted = new Promise((_, reject) => {
+  signal.addEventListener('abort', () => {
+    for (const command of pending.values()) command.rej(signal.reason);
+    pending.clear();
+    reject(signal.reason);
+  }, { once: true });
+});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function pageSocketUrl() {
   for (let i = 0; i < 100; i++) {
     try {
-      const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      const list = await (await fetch(`http://127.0.0.1:${port}/json`, { signal })).json();
       const page = list.find((t) => t.type === 'page');
       if (page) return page.webSocketDebuggerUrl;
     } catch {
-      /* browser not up yet */
+      signal.throwIfAborted();
     }
     await sleep(100);
   }
@@ -64,14 +82,16 @@ async function pageSocketUrl() {
 }
 
 async function run() {
-  const ws = new WebSocket(await Promise.race([pageSocketUrl(), spawnFailed]));
+  const url = await pageSocketUrl();
+  signal.throwIfAborted();
+  ws = new WebSocket(url);
+  ws.onclose = () => controller.abort(new Error('DevTools socket closed prematurely'));
   await new Promise((res, rej) => {
     ws.onopen = res;
     ws.onerror = () => rej(new Error('DevTools socket failed'));
   });
 
   let id = 0;
-  const pending = new Map();
   const requests = [];
   let onLoad;
   const loaded = new Promise((r) => (onLoad = r));
@@ -89,6 +109,7 @@ async function run() {
   };
   const send = (method, params = {}) =>
     new Promise((res, rej) => {
+      signal.throwIfAborted();
       const n = ++id;
       pending.set(n, { res, rej });
       ws.send(JSON.stringify({ id: n, method, params }));
@@ -122,19 +143,24 @@ async function run() {
   console.log(`Pages: ${pages}`);
   if (pages !== 1) throw new Error(`Expected 1 page, got ${pages}`);
 
+  signal.throwIfAborted();
   writeFileSync(out, pdf);
   copyFileSync(out, publicCopy);
   console.log(`Wrote ${out} (${pdf.length} bytes) and copied to ${publicCopy}`);
-  ws.close();
 }
 
 try {
-  await run();
+  await Promise.race([run(), aborted]);
 } catch (err) {
   console.error(err.message);
   process.exitCode = 1;
 } finally {
+  clearTimeout(deadline);
+  controller.abort();
+  ws?.close();
+  const force = setTimeout(() => browser.kill('SIGKILL'), 2000);
   browser.kill();
-  await sleep(300);
-  rmSync(profile, { recursive: true, force: true });
+  await exited;
+  clearTimeout(force);
+  rmSync(profile, { recursive: true, force: true, maxRetries: 2 });
 }

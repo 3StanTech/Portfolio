@@ -15,9 +15,21 @@ const stacked = matchMedia('(max-width: 960px)');
 const scrollBehavior = () => reduce.matches || saveData ? 'instant' : 'smooth';
 
 for (const ins of $$('[data-ins]')) {
-  const picks = $$('.ins-pick', ins), builds = $$('.ins-build', ins), list = $('.ins-list', ins);
-  if (!picks.length || picks.length !== builds.length) continue;
-  ins.classList.add('is-ready');
+  const links = $$('.ins-pick', ins), builds = $$('.ins-build', ins), list = $('.ins-list', ins);
+  if (!links.length || links.length !== builds.length) continue;
+  // Native fragment links keep the index usable and stable before enhancement.
+  const picks = links.map(link => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ins-pick';
+    button.setAttribute('aria-controls', 'ins-panel');
+    const focused = link === document.activeElement;
+    button.append(...link.childNodes);
+    link.replaceWith(button);
+    if (focused) button.focus({ preventScroll: true });
+    return button;
+  });
+  for (const panel of $$('[data-tab-panel]', ins)) panel.setAttribute('role', 'tabpanel');
   const panel = $('.ins-panel', ins);
   let cur = -1;
 
@@ -53,11 +65,19 @@ for (const ins of $$('[data-ins]')) {
       });
     });
     if (tabs[0]) selectTab(tabs[0]);
-    const cover = $('.ins-cover', build), title = $('.ins-title', build).textContent.trim();
+    const image = $('.ins-cover', build), title = $('.ins-title', build).textContent.trim();
+    const cover = document.createElement('button');
+    cover.type = 'button';
+    cover.className = 'ins-cover';
+    cover.setAttribute('aria-pressed', 'false');
+    cover.setAttribute('aria-label', `${title}: show the phone view`);
+    cover.append(...image.childNodes);
+    image.replaceWith(cover);
     cover.addEventListener('click', () => {
       setTour(false);
       const on = cover.getAttribute('aria-pressed') !== 'true';
       cover.setAttribute('aria-pressed', String(on));
+      requestAnimationFrame(() => { placeTab(build); adaptAll(); });
       cover.setAttribute('aria-label', `${title}: show the ${on ? 'desktop' : 'phone'} view`);
     });
     $('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt($('.ins-body', build)), 60); });
@@ -87,15 +107,27 @@ for (const ins of $$('[data-ins]')) {
   };
 
   picks.forEach((b, i) => {
-    b.addEventListener('click', () => pick(i, { scroll: true }));
+    b.addEventListener('click', (e) => {
+      pick(i, { scroll: true });
+      if (!e.detail) {
+        $('.ins-cover', builds[i]).focus({ preventScroll: true });
+        if (!stacked.matches) land();
+      }
+    });
     // Hover shows the project without stopping the tour: the Inspector's pointer hold keeps
     // it still while the pointer is inside, and it resumes after the pointer leaves.
     let hoverT;
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(hoverT); hoverT = setTimeout(() => select(i), 160); });
+    b.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(hoverT);
+      hoverT = setTimeout(() => {
+        if (!panel.contains(document.activeElement) && !dialogOpen()) select(i);
+      }, 160);
+    });
     b.addEventListener('pointerleave', () => clearTimeout(hoverT));
     b.addEventListener('keydown', (e) => {
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (d) { e.preventDefault(); pick(i + d, { focus: true, scroll: true }); }
+      if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
     });
   });
   $('.ins-prev', ins).addEventListener('click', () => pick(cur - 1));
@@ -104,7 +136,7 @@ for (const ins of $$('[data-ins]')) {
 
   // ---------- Tour ----------
   const tourBtn = $('.ins-tour', ins);
-  let touring = !reduce.matches && !saveData, holdPointer = false, holdFocus = false, onScreen = true, timer = 0;
+  let touring = !reduce.matches && !saveData, holdPointer = false, holdFocus = ins.contains(document.activeElement), onScreen = true, timer = 0;
   const dialogOpen = () => document.querySelector('dialog.pm[open]') !== null;
   const running = () => touring && !holdPointer && !holdFocus && !dialogOpen() && onScreen && document.visibilityState === 'visible';
   function restart() {
@@ -117,9 +149,18 @@ for (const ins of $$('[data-ins]')) {
     tourBtn.setAttribute('aria-label', on ? 'Pause the project tour' : 'Play the project tour');
     restart();
   };
-  tourBtn.addEventListener('click', () => setTour(!touring));
-  ins.addEventListener('pointerenter', () => { holdPointer = true; restart(); });
-  ins.addEventListener('pointerleave', () => { holdPointer = false; restart(); });
+  // Touch Play must not hold itself paused through the focus it just acquired.
+  let touchPlay = false;
+  tourBtn.addEventListener('pointerdown', (e) => { touchPlay = e.pointerType === 'touch'; });
+  tourBtn.addEventListener('pointercancel', () => { touchPlay = false; });
+  tourBtn.addEventListener('click', (e) => {
+    if (touchPlay && e.detail && document.activeElement === tourBtn && !touring) holdFocus = false;
+    touchPlay = false;
+    setTour(!touring);
+  });
+  ins.addEventListener('keydown', () => { holdFocus = true; restart(); });
+  ins.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; holdPointer = true; restart(); });
+  ins.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; holdPointer = false; restart(); });
   ins.addEventListener('focusin', () => { holdFocus = true; restart(); });
   ins.addEventListener('focusout', (e) => { if (!ins.contains(e.relatedTarget)) { holdFocus = false; restart(); } });
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; restart(); }).observe(ins);
@@ -194,9 +235,17 @@ for (const ins of $$('[data-ins]')) {
   }).observe(panel);
   midWidth.addEventListener('change', queueMeasure);
 
+  const focused = builds.findIndex(build => build.contains(document.activeElement));
+  ins.classList.add('is-ready');
   const k = fromHash();
-  if (k >= 0) { touring = false; select(k, { swap: false }); land(); }
-  else select(0, { swap: false });
+  if (k >= 0) touring = false;
+  select(focused >= 0 ? focused : Math.max(k, 0), { swap: false });
+  if (focused >= 0) {
+    const target = document.activeElement;
+    requestAnimationFrame(() => {
+      if (target === document.activeElement) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  } else if (k >= 0 && !holdFocus) land();
   setTour(touring);
   if (document.fonts) document.fonts.ready.then(() => { fontsReady = true; placeLens(); placeTab(builds[cur]); adaptAll(); queueMeasure(); });
   else queueMeasure();

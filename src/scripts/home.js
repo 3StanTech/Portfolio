@@ -102,7 +102,7 @@ if (rail && works) {
   // hidden (WCAG 2.2.2); the glass button pauses or plays it; reduced motion and Save-Data
   // start it paused.
   const tourBtn = $('.rail-tour', works);
-  let playing = !reduce.matches && !saveData, holdPointer = false, holdFocus = false, onScreen = true, timer = 0;
+  let playing = !reduce.matches && !saveData, holdPointer = false, holdFocus = works.contains(document.activeElement), onScreen = true, timer = 0;
   const running = () => playing && !holdPointer && !holdFocus && onScreen && !document.hidden;
   const restart = () => {
     clearTimeout(timer);
@@ -118,11 +118,21 @@ if (rail && works) {
     tourBtn.setAttribute('aria-label', on ? 'Pause the project tour' : 'Play the project tour');
     restart();
   };
+  works.classList.add('is-ready');
   setPlaying(playing);
-  tourBtn.addEventListener('click', () => setPlaying(!playing));
+  // Touch Play must not hold itself paused through the focus it just acquired.
+  let touchPlay = false;
+  tourBtn.addEventListener('pointerdown', (e) => { touchPlay = e.pointerType === 'touch'; });
+  tourBtn.addEventListener('pointercancel', () => { touchPlay = false; });
+  tourBtn.addEventListener('click', (e) => {
+    if (touchPlay && e.detail && document.activeElement === tourBtn && !playing) holdFocus = false;
+    touchPlay = false;
+    setPlaying(!playing);
+  });
+  works.addEventListener('keydown', () => { holdFocus = true; restart(); });
   // Pointer and focus hold separately: tabbing out while the pointer rests on the work keeps it held.
-  works.addEventListener('pointerenter', () => { holdPointer = true; restart(); });
-  works.addEventListener('pointerleave', () => { holdPointer = false; restart(); });
+  works.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; holdPointer = true; restart(); });
+  works.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; holdPointer = false; restart(); });
   works.addEventListener('focusin', () => { holdFocus = true; restart(); });
   works.addEventListener('focusout', (e) => { if (!works.contains(e.relatedTarget)) { holdFocus = false; restart(); } });
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; restart(); }).observe(rail);

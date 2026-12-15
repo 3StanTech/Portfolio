@@ -2,7 +2,7 @@
 // Projects Inspector, Spotlight layout (glass overhaul): a typographic index of every
 // build on the left, the selected build's capture as a big stage on the right, and its
 // details on a glass sheet over the capture. Every build is rendered here; projects.js
-// shows one at a time. Without JavaScript the index hides and all builds show stacked,
+// shows one at a time. Without JavaScript index links lead to all builds stacked,
 // complete (overview included). Styles live in g4.css.
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
@@ -27,10 +27,10 @@ const ordered = groups.flatMap(({ projects }) => projects);
           <li class="ins-label" aria-hidden="true">{title}</li>
           {projects.map((project) => (
             <li>
-              <button class="ins-pick" type="button" aria-controls="ins-panel" aria-current="false">
+              <a class="ins-pick" href={`#${project.data.slug}`}>
                 <span class="mark" aria-hidden="true"></span>
                 <span class="t">{project.data.title}</span>
-              </button>
+              </a>
             </li>
           ))}
         </>
@@ -54,11 +54,11 @@ const ordered = groups.flatMap(({ projects }) => projects);
       return (
         <article class="ins-build" id={d.slug} data-slug={d.slug} aria-labelledby={`${d.slug}-title`}>
           <div class="ins-cover-wrap">
-            <button class="ins-cover" type="button" aria-pressed="false" aria-label={`${d.title}: show the phone view`}>
+            <div class="ins-cover">
               <Image class="desk" src={d.shots.desktop} alt={`${d.title} on a desktop screen`} widths={[640, 960, 1280, 1600]} sizes="(max-width: 960px) 92vw, 52rem" loading={i === 0 ? 'eager' : 'lazy'} />
               <Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" />
               <span class="flip-hint glass" data-kind="dark" data-tier="regular" data-pill aria-hidden="true"><svg class="to-phone"><use href="#i-handset" /></svg><svg class="to-desk"><use href="#i-desk" /></svg></span>
-            </button>
+            </div>
           </div>
           <div class="ins-body glass" data-kind="dark" data-tier="thick" data-adapt="card">
             <p class="ins-tags">
@@ -76,12 +76,14 @@ const ordered = groups.flatMap(({ projects }) => projects);
               <button type="button" role="tab" id={`${d.slug}-t2`} aria-selected="true" aria-controls={`${d.slug}-p2`}>Stack</button>
               <button type="button" role="tab" id={`${d.slug}-t3`} aria-selected="false" tabindex="-1" aria-controls={`${d.slug}-p3`}>Outcome</button>
             </div>
-            <div class="ins-tabpanel" role="tabpanel" id={`${d.slug}-p2`} aria-labelledby={`${d.slug}-t2`}>
+            <div class="ins-tabpanel" data-tab-panel id={`${d.slug}-p2`} aria-labelledby={`${d.slug}-t2`}>
+              <h3 class="fallback-heading">Stack</h3>
               <div class="ins-stack" role="list" aria-label="Stack">
                 {d.stack.map((item: string) => <span class="glass" data-kind="dark" data-tier="clear" data-pill role="listitem">{item}</span>)}
               </div>
             </div>
-            <div class="ins-tabpanel" role="tabpanel" id={`${d.slug}-p3`} aria-labelledby={`${d.slug}-t3`}>
+            <div class="ins-tabpanel" data-tab-panel id={`${d.slug}-p3`} aria-labelledby={`${d.slug}-t3`}>
+              <h3 class="fallback-heading">Outcome</h3>
               {d.outcome && <p class="outcome"><strong>{d.outcome}</strong></p>}
               {d.demoNote && <p class="summary">{d.demoNote}</p>}
             </div>

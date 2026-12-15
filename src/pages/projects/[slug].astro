@@ -149,28 +149,26 @@ const toc = [
 </Base>
 
 <script>
-  // Marks the section in view in the "On this page" menu. Observation only:
-  // it never moves the scroll position.
-  const toc = document.querySelector<HTMLElement>('[data-case-toc]');
-  if (toc && 'IntersectionObserver' in window) {
-    const links = new Map<string, HTMLAnchorElement>();
-    toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((link) => {
-      links.set(link.hash.slice(1), link);
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-case-toc] a')];
+  const sections = links.map(link => document.getElementById(link.hash.slice(1))!);
+  let frame = 0;
+  function updateSection() {
+    frame = 0;
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    let current = 0;
+    sections.forEach((section, i) => {
+      if (section.getBoundingClientRect().top <= offset + 1) current = i;
     });
-    const setCurrent = (id: string) => {
-      links.forEach((link, key) => {
-        if (key === id) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-    };
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) setCurrent(entry.target.id);
-      });
-    }, { rootMargin: '-25% 0px -65% 0px' });
-    links.forEach((_link, id) => {
-      const section = document.getElementById(id);
-      if (section) observer.observe(section);
+    links.forEach((link, i) => {
+      if (i === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
     });
   }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(updateSection);
+  }
+  for (const event of ['scroll', 'resize', 'hashchange', 'pageshow', 'load']) {
+    addEventListener(event, schedule, { passive: true });
+  }
+  schedule();
 </script>

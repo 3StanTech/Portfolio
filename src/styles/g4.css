@@ -53,16 +53,16 @@ a.glass, button.glass { color: var(--ink); }
 /* Until site.js has measured the faces, the island takes the compact face's own width (no
    default width to snap from, so loading causes no layout shift), and nothing animates. */
 .isl:not(.is-sized) { transition: none; }
-html.js .isl:not([style*='--iw']) { width: auto; }
-html.js .isl:not([style*='--iw']) .face-compact { position: relative; height: 100%; padding-right: 22px; }
+.isl.is-ready:not([style*='--iw']) { width: auto; }
+.isl.is-ready:not([style*='--iw']) .face-compact { position: relative; height: 100%; padding-right: 22px; }
 .isl::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 14px 36px -10px rgb(0 0 0 / .85); pointer-events: none; }
 .face { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 6px; white-space: nowrap; justify-content: space-between;
   opacity: 0; filter: blur(6px); scale: .94; pointer-events: none; transition: opacity 260ms var(--ease-out), filter 360ms var(--ease-out), scale 520ms var(--spring); }
 .isl[data-mode='compact'] .face-compact, .isl[data-mode='expanded'] .face-expanded, .isl[data-mode='mini'] .face-mini { opacity: 1; filter: none; scale: 1; pointer-events: auto; transition-delay: 120ms; }
 /* Without JavaScript the island shows its links (expanded face). */
-html:not(.js) .isl { width: auto; height: 52px; }
-html:not(.js) .face { display: none; }
-html:not(.js) .face-expanded { display: flex; position: static; opacity: 1; filter: none; scale: 1; pointer-events: auto; }
+.isl:not(.is-ready) { width: auto; height: 52px; }
+.isl:not(.is-ready) .face { display: none; }
+.isl:not(.is-ready) .face-expanded { display: flex; position: static; opacity: 1; filter: none; scale: 1; pointer-events: auto; }
 .face-compact { justify-content: flex-start; padding-right: 16px; cursor: default; }
 .face-compact .status { font: 600 14px/1 var(--f-body); color: var(--ink); }
 .face-compact .status span { color: var(--ink-soft); font-weight: 500; }
@@ -78,7 +78,7 @@ html:not(.js) .face-expanded { display: flex; position: static; opacity: 1; filt
 
 /* "check me out": a clear glass pill that opens the contact menu on hover
  * (mouse and pen), on click, Enter or Space (keyboard and touch). */
-.contact { position: relative; display: flex; align-items: center; }
+.contact { position: static; display: flex; align-items: center; }
 .cta-more { --radius: 999; position: relative; height: 44px; padding: 0 18px 0 16px; display: inline-flex; align-items: center; gap: 9px; border: 0; cursor: pointer; font: 600 15px/1 var(--f-body); letter-spacing: -.005em; white-space: nowrap; }
 .cta-more .spark { width: 7px; height: 7px; border-radius: 1px; background: var(--amber); rotate: 45deg; box-shadow: 0 0 8px color-mix(in srgb, var(--amber) 75%, transparent); transition: rotate var(--t-spring) var(--spring), scale var(--t-spring) var(--spring); }
 .cta-more[aria-expanded='true'] .spark { rotate: 225deg; scale: 1.25; }
@@ -154,9 +154,9 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .rail::-webkit-scrollbar { display: none; }
 .rail > li { scroll-snap-align: start; display: grid; margin: 0; }
 /* With home.js the row is endless (copied tiles either side) and snaps to the centre, so the
-   full builds sit in the middle with equal slivers of their neighbours. Without it the nine
+   full builds sit in the middle with equal slivers of their neighbours. Without it the
    tiles stay a plain strip from the first one, with no paddles or tour button (below). */
-html.js .rail > li { scroll-snap-align: center; }
+.works.is-ready .rail > li { scroll-snap-align: center; }
 /* The row's edges: a tile dims and settles back while it crosses either edge (scroll-linked),
    over a wide eased fade (no straight-line start) that softens where the screen cuts it.
    The fade is a mask on the row itself, so nothing is painted over the galaxy. */
@@ -192,7 +192,7 @@ html.js .rail > li { scroll-snap-align: center; }
 .rail-tour svg { width: 16px; height: 16px; }
 .rail-tour .i-play, .rail-tour[aria-pressed='false'] .i-pause { display: none; }
 .rail-tour[aria-pressed='false'] .i-play { display: block; }
-html:not(.js) .paddles, html:not(.js) .rail-foot { display: none; }
+.works:not(.is-ready) .paddles, .works:not(.is-ready) .rail-foot { display: none; }
 /* "Real glass" for small controls over captures and the night sky. */
 .ins-ctl button.glass, .ins-cover .flip-hint.glass, .paddle.glass, .rail-tour.glass {
   --d-thin: .08; --d-dense: .22; }
@@ -243,22 +243,17 @@ html:not(.js) .paddles, html:not(.js) .rail-foot { display: none; }
 .p-head .lead { margin-top: 22px; }
 .ins-wrap { position: relative; padding-bottom: 88px; overflow-x: clip; }
 
-/* The Spotlight Inspector: a typographic index on the left, the capture as a big stage
-   on the right, the details on a glass sheet over the capture. Without JavaScript
-   (html:not(.js)) the index hides and every build shows stacked, complete. With it, the
-   Spotlight layout holds from the first paint (first build only), so nothing shifts when
-   projects.js takes over. */
+/* Stack all builds until the Inspector is wired. */
 .ins { position: relative; z-index: 1; }
 .ins-list { list-style: none; margin: 0; padding: 0; position: relative; }
 .ins-list li { margin: 0; }
-html.js .ins { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
-html:not(.js) .ins-side, html:not(.js) .ins-top { display: none; }
-html:not(.js) .ins-build + .ins-build { margin-top: 56px; }
-html.js .ins:not(.is-ready) .ins-build:not(:first-of-type), html.js .ins:not(.is-ready) .ins-tabpanel + .ins-tabpanel { display: none; }
+.ins { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+.ins:not(.is-ready) .pick-lens, .ins:not(.is-ready) .ins-top { display: none; }
+.ins:not(.is-ready) .ins-build + .ins-build { margin-top: 56px; }
 .ins-side { position: sticky; top: 88px; }
 .ins-label { padding: 26px 0 10px 24px; font: 500 11.5px/1.2 var(--f-label); letter-spacing: .07em; text-transform: uppercase; color: var(--amber); border-bottom: 1px solid var(--hair); }
 .ins-list > .ins-label:nth-child(2) { padding-top: 4px; }
-.ins-pick { width: 100%; display: grid; grid-template-columns: 1fr; align-items: center; padding: 14px 4px 14px 24px; text-align: left; border: 0; border-bottom: 1px solid var(--hair); background: none; cursor: pointer; position: relative; z-index: 1; color: inherit; font: inherit; }
+.ins-pick { text-decoration: none; width: 100%; display: grid; grid-template-columns: 1fr; align-items: center; padding: 14px 4px 14px 24px; text-align: left; border: 0; border-bottom: 1px solid var(--hair); background: none; cursor: pointer; position: relative; z-index: 1; color: inherit; font: inherit; }
 /* Each pick's hollow diamond sits exactly where the moving diamond (.pick-lens) rests, so
    the moving one fills the hollow one for the build on show. */
 .ins-pick .mark { position: absolute; left: 4px; top: calc(50% - 5px); width: 10px; height: 10px; rotate: 45deg; border-radius: 1.5px; box-shadow: inset 0 0 0 1px var(--amber); pointer-events: none; }
@@ -446,11 +441,11 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
   .ins-body { position: static; width: auto; margin-top: 12px; }
 }
 @media (min-width: 961px) and (max-width: 1079px) {
-  html.js .ins-body { min-height: var(--ins-sheet-min-height, 0px); align-content: start; }
+  .ins.is-ready .ins-body { min-height: var(--ins-sheet-min-height, 0px); align-content: start; }
 }
 @media (max-width: 960px) {
   .bento { grid-template-columns: 1fr; }
-  html.js .ins { grid-template-columns: 1fr; }
+  .ins { grid-template-columns: 1fr; }
   .ins-side { position: static; }
 }
 @media (max-width: 860px) {
@@ -576,10 +571,27 @@ html:not(.rv-ready) .rv-tog { display: none; }
 /* Inspector states: the Spotlight sheet shows Stack and Outcome only (the overview lives in
    Project details); without JavaScript every build is stacked with its overview and both
    panels, and the sheet sits under its capture. */
-html.js .ins-overview { display: none; }
+.ins.is-ready .ins-overview { display: none; }
 .ins-overview .blurb { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .ins-overview .summary { margin: 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.55; }
-html:not(.js) .ins-tabs { display: none; }
-html:not(.js) .ins-body { position: static; width: auto; margin-top: 12px; }
-html:not(.js) .ins-actions .details { display: none; }
+.ins:not(.is-ready) .ins-tabs { display: none; }
+.ins:not(.is-ready) .ins-body { position: static; width: auto; margin-top: 12px; }
+.ins:not(.is-ready) .ins-actions .details { display: none; }
 dialog.pm .pm-blurb { color: var(--ink); font-weight: 600; }
+
+/* Only expose controls with a working interaction. */
+.contact:not(.is-ready), .isl-wrap:has(.contact.is-ready) .fallback-email,
+.ins.is-ready .fallback-heading, div.ins-cover :is(.flip-hint, .phone) { display: none; }
+div.ins-cover { cursor: default; }
+.fallback-email { display: inline-flex; align-items: center; padding: 0 10px; height: 44px;
+  font: 600 15px/1 var(--f-body); color: var(--ink); text-decoration: none; border-radius: 999px; }
+@media (max-width: 360px) {
+  .nav-links a { padding-inline: 5px; font-size: 13px; }
+  .face-expanded, .isl-wrap { gap: 4px; }
+}
+@media not (prefers-reduced-transparency: reduce) {
+  .contact .cta-more.glass { background-color: color-mix(in srgb, var(--page) 85%, transparent); }
+}
+.pop { width: min(300px, 100vw - 24px); right: clamp(calc(50% - 50vw + 12px), 0px, calc(50% - min(150px, 50vw - 12px)));
+  max-height: calc(100dvh - 88px); overflow-y: auto; }
+.ins-build:has(.ins-cover[aria-pressed='true']) .ins-body { position: static; width: auto; margin-top: 12px; }

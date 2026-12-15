@@ -137,7 +137,7 @@ export { adapt };
 // ---------- Island ----------
 const isl = $('.isl');
 if (isl) {
-  let islHover = false;
+  let islHover = false, touchOpen = false;
   const faceSize = {};
   const measureFaces = () => {
     for (const f of $$('.face', isl)) {
@@ -147,7 +147,7 @@ if (isl) {
     }
   };
   const islandMode = (force = false) => {
-    const mode = islHover ? 'expanded' : body.dataset.scrolled === 'true' ? 'mini' : 'compact';
+    const mode = islHover || touchOpen || isl.matches(':focus-within') ? 'expanded' : body.dataset.scrolled === 'true' ? 'mini' : 'compact';
     if (!force && isl.dataset.mode === mode && isl.style.getPropertyValue('--iw')) return;
     isl.dataset.mode = mode;
     isl.style.setProperty('--iw', (faceSize[mode] || 360) + 'px');
@@ -170,8 +170,8 @@ if (isl) {
     if (islHover && e.clientX === lastX && e.clientY === lastY) { shifted = true; return; }
     islHover = false; islandMode();
   });
-  isl.addEventListener('focusin', () => { islHover = true; islandMode(); });
-  isl.addEventListener('focusout', (e) => { if (!isl.contains(e.relatedTarget)) { islHover = false; islandMode(); } });
+  isl.addEventListener('focusin', () => islandMode());
+  isl.addEventListener('focusout', (e) => { if (!isl.contains(e.relatedTarget)) { touchOpen = false; queueMicrotask(() => islandMode()); } });
   // Capture the closed state before touch focus can expand the island. Only a completed
   // first tap is consumed; later taps and keyboard clicks navigate. The decision comes from
   // the recorded press and release, never the click's own pointer fields: iOS reports the
@@ -184,7 +184,7 @@ if (isl) {
     if (e.pointerType !== 'touch') return;
     if (isl.contains(e.target)) {
       if (e.isPrimary) touchActivation = { id: e.pointerId, closed: isl.dataset.mode !== 'expanded', complete: false };
-    } else if (islHover) { islHover = false; islandMode(); }
+    } else if (touchOpen || islHover) { touchOpen = islHover = false; islandMode(); }
   }, true);
   document.addEventListener('pointerup', (e) => {
     if (touchActivation && e.pointerId === touchActivation.id) touchActivation.complete = true;
@@ -196,7 +196,7 @@ if (isl) {
     const activation = touchActivation;
     touchActivation = null;
     if (!activation?.complete || !activation.closed) return;
-    e.preventDefault(); islHover = true; islandMode();
+    e.preventDefault(); touchOpen = true; islandMode();
   });
   document.addEventListener('click', (e) => { if (e.detail) touchActivation = null; });
 
@@ -211,6 +211,7 @@ if (isl) {
   // Breakpoints change the faces (status text, nav padding, Résumé link): re-measure on resize.
   let resizeT;
   addEventListener('resize', () => { adaptAll(); clearTimeout(resizeT); resizeT = setTimeout(() => { measureFaces(); islandMode(true); }, 150); });
+  isl.classList.add('is-ready');
   body.dataset.scrolled = String(scrollY > 40);
   measureFaces(); islandMode(true);
   // The first sizing (and the one when the fonts are in) snaps; only later changes animate,
@@ -244,6 +245,9 @@ if (contactEl && more && pop) {
     if (lastPointer === 'mouse') return setPop(true);
     setPop(!isOpen(), { focusFirst: lastPointer === 'keyboard' });
   });
+  const fallbackFocused = document.activeElement?.matches('.fallback-email');
+  contactEl.classList.add('is-ready');
+  if (fallbackFocused) more.focus({ preventScroll: true });
   // Tab past the last item (or anywhere outside) closes it.
   contactEl.addEventListener('focusout', (e) => { if (isOpen() && !contactEl.contains(e.relatedTarget)) setPop(false); });
   document.addEventListener('click', (e) => { if (isOpen() && !contactEl.contains(e.target)) setPop(false); });
@@ -401,11 +405,11 @@ for (const panel of $$('.rv')) {
   });
 }
 // Reserve each folding panel's open height on hover devices so nothing below it moves (on
-// touch nothing is reserved). The measuring runs first from the inline script in Base.astro,
-// right after the page content and before the first paint (window.rvReserve); here it runs
+// touch nothing is reserved). Start only once the controls work, then measure
 // again once fonts and images have settled, when the width changes and when hover support
 // changes (a tablet docked to a mouse, say).
 const reserve = () => window.rvReserve?.();
+reserve();
 document.fonts?.ready.then(reserve);
 addEventListener('load', reserve);
 matchMedia('(hover: none)').addEventListener('change', reserve);

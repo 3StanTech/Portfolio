@@ -288,6 +288,8 @@ or assistive) never uses that record. The faces are measured at `max-content`
 width and the logo's link never shrinks, so every engine opens the island at full width with a
 32px logo.
 
+The contact panel stays within 12px viewport gutters and scrolls on short screens. Navigation stays expanded while focused. Before handlers load, show the links and a direct Email action. Each surface enables its own controls independently. Projects start stacked with static images, the Home strip stays scrollable and disclosures start open.
+
 ### Page head (`.p-head`)
 Centred: `.mono.kicker`, `.h1`, `.lead`, top padding clamp(120px, 16vh, 156px) to clear the
 island. Projects, Services and 404 use it; About and the case studies use a left-aligned variant.
@@ -307,7 +309,7 @@ island. Projects, Services and 404 use it; About and the case studies use a left
 
 ### Home
 Hero (blur-up words and one amber sweep; the H1 is painted in the first frame), the selected
-work rail (nine glass tiles without numbers, an endless row, 5s tour with pause/play, paddles,
+work rail (one unnumbered glass tile per project, an endless row, 5s tour with pause/play, paddles,
 the Hiring panel left of the heading, "developer" in amber), the scope band (the process rail
 alone: a steel-blue line and amber step names; its descriptors fold until hover, keyboard
 focus or the "+" button on touch, and stay readable to screen readers while folded), the closer.
@@ -348,14 +350,12 @@ build is stacked and complete. The index has no numbers: each build has a hollow
 diamond where the moving diamond rests, and the moving one fills the hollow one for the build
 on show; titles line up with the amber Client work and Personal Projects & Commissions labels.
 
-The sheet overlays the capture from 1080px. At 1079px and below it follows the capture in
+The sheet overlays the desktop capture from 1080px. Phone mode always places it below the image with a 12px gap. At 1079px and below it follows the capture in
 normal flow. The index stays beside the stage at 961–1079px; only this range reserves the
 tallest sheet height across all builds and both tabs at the current stage width, using
 `--ins-sheet-min-height`; measuring runs only while that range matches and again when it starts
 matching. Measurement does not reveal inactive builds or load their captures.
-At 960px and below the index stacks above the stage. Explicit index picks (including the
-current pick), keyboard index changes and fresh or same-page `#slug` links land the stage's
-`.ins-panel` below the fixed header rather than leaving the visitor at the index.
+At 960px and below the index stacks above the stage. Touch picks and fragment links land the panel below the header. Arrows keep the selected row visible. Enter or Space focuses the preview. Hover cannot replace a keyboard-focused preview.
 
 ### Services
 Three glass tier panels (Business is `thick` with an amber inset hairline and the badge); each
@@ -428,7 +428,7 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   keys and paddles; Inspector picks, paging, tabs, capture flips, action links and deep
   links. A vertical wheel with a stray sideways pixel is not browsing. Hovering an Inspector
   index name shows that build without pausing: the pointer hold keeps the tour still and it
-  resumes after the pointer leaves. Programmatic rail scrolling is not manual intent. Play starts a fresh 5s interval once temporary holds clear.
+  resumes after the pointer leaves. Programmatic rail scrolling is not manual intent. Play starts a fresh 5s interval once temporary holds clear. Touch Play exempts its own focus. Keyboard and mouse holds still apply.
   The Home tour only ever advances one build to the right; it never scrolls back to the start
   (the row is endless), while visitors can still go left by swipe, wheel, keys or paddle.
 
