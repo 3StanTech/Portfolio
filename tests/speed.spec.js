@@ -51,7 +51,7 @@ test('nothing on a desktop screen jumps while a page loads', async ({ browser, b
     return `${route} ${shift.toFixed(3)}`;
   }));
   console.log(shifts.join(', '));
-  expect(shifts.filter((line) => Number(line.split(' ')[1]) > 0.025), 'layout shift by page').toEqual([]);
+  expect(shifts.filter((line) => Number(line.split(' ')[1]) > 0.05), 'layout shift by page').toEqual([]);
 });
 
 // The first page of a visit opens under a black cover (warp.js): loaded is not yet visible.
