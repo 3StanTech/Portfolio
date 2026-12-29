@@ -3,23 +3,43 @@
 import { PHONE, test, expect, visited, painted } from './site.js';
 /** @typedef {import('@playwright/test').Page} Page */
 
-/** Whether the pixels of the sky or the hole change over a short wait. */
-const moving = (/** @type {Page} */ page) => page.evaluate(async () => {
-  const canvases = /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('canvas.sky, canvas.bh-in, canvas.bh-rim')]), shot = () => canvases.map((c) => c.toDataURL()).join();
-  const before = shot();
-  await new Promise((done) => setTimeout(done, 400));
-  return shot() !== before;
-});
+/** How much the sky and the hole change while `act` runs: the largest share of any canvas's drawn
+ *  pixels that differ clearly. The browser may redraw the same frame with slightly different edges,
+ *  so this is a share, not an exact comparison. @param {Page} page @param {() => Promise<unknown>} act @param {string} [which] @param {number} [rows] */
+const change = async (page, act, which = 'canvas.sky, canvas.bh-in, canvas.bh-rim', rows = 1e4) => {
+  const keep = () => page.evaluate(([selector, height]) => {
+    const now = [...document.querySelectorAll(String(selector))].map((el) => {
+      const cv = /** @type {HTMLCanvasElement} */ (el), copy = document.createElement('canvas');
+      copy.width = Math.max(1, cv.width); copy.height = Math.max(1, Math.min(cv.height, Number(height)));
+      const ctx = /** @type {CanvasRenderingContext2D} */ (copy.getContext('2d', { willReadFrequently: true }));
+      if (cv.width && cv.height) ctx.drawImage(cv, 0, 0);
+      return ctx.getImageData(0, 0, copy.width, copy.height).data;
+    });
+    const before = /** @type {any} */ (window).kept ?? now;
+    Object.assign(window, { kept: now });
+    return Math.max(...now.map((data, k) => {
+      let drawn = 0, moved = 0;
+      for (let p = 3; p < data.length; p += 4) { const a = data[p], b = before[k][p]; if (a > 60 || b > 60) { drawn++; if (Math.abs(a - b) > 40) moved++; } }
+      return drawn ? moved / drawn : 0;
+    }));
+  }, [which, rows]);
+  await keep();
+  await act();
+  return keep();
+};
+const moment = (/** @type {Page} */ page) => () => page.waitForTimeout(400);
+/** Between redrawing one frame (under 1%) and any real movement (over 20%). */
+const STILL = 0.05;
 const ready = (/** @type {Page} */ page) => expect(page.locator('.bh-layer')).toBeAttached();
 
 test('the sky moves, and stops the moment reduced motion is switched on', async ({ page }) => {
   await visited(page);
   await page.goto('/');
   await ready(page);
-  expect(await moving(page)).toBe(true);
+  expect(await change(page, moment(page))).toBeGreaterThan(STILL);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(100);
-  expect(await moving(page)).toBe(false);
+  expect(await change(page, moment(page))).toBeLessThan(STILL);
 });
 
 for (const [what, setup] of /** @type {[string, (page: Page) => Promise<void>][]} */ ([
@@ -33,7 +53,7 @@ for (const [what, setup] of /** @type {[string, (page: Page) => Promise<void>][]
       expect(await page.evaluate(() => document.documentElement.classList.contains('bh-cover') || Boolean(document.querySelector('.bh-warp')))).toBe(false);
       await ready(page);
       await page.waitForTimeout(600);
-      expect(await moving(page)).toBe(false);
+      expect(await change(page, moment(page))).toBeLessThan(STILL);
       // The menu, a dialog and a tab all change state without animating.
       await page.getByRole('button', { name: 'check me out' }).press('Enter');
       if (route === '/projects/') await page.locator('dialog.pm').first().evaluate((el) => /** @type {HTMLDialogElement} */ (el).showModal());
@@ -49,12 +69,12 @@ test('under reduced motion the stars hold still while the page scrolls', async (
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/projects/');
   await ready(page);
-  const sky = () => page.locator('.sky').evaluate((el) => /** @type {HTMLCanvasElement} */ (el).toDataURL());
   await page.waitForTimeout(400);
-  const before = await sky();
-  await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' })); // no rim is on screen here
-  await painted(page); await painted(page);
-  expect(await sky()).toBe(before);
+  const scrolled = async () => {
+    await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' })); // no rim is on screen here
+    await painted(page); await painted(page);
+  };
+  expect(await change(page, scrolled, '.sky')).toBeLessThan(STILL);
 });
 
 test('the interior falls to one point fixed in the page, wherever you scroll', async ({ page }) => {
@@ -148,11 +168,8 @@ test.describe('on a phone', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await ready(page);
-    const top = () => page.locator('.sky').evaluate((el) => { const cv = /** @type {HTMLCanvasElement} */ (el), copy = document.createElement('canvas'); copy.width = cv.width; copy.height = 300; /** @type {CanvasRenderingContext2D} */ (copy.getContext('2d')).drawImage(cv, 0, 0); return copy.toDataURL(); });
     await page.waitForTimeout(400);
-    const before = await top();
-    await page.setViewportSize({ width: 390, height: 760 });
-    await painted(page); await painted(page);
-    expect(await top()).toBe(before);
+    const shorter = async () => { await page.setViewportSize({ width: 390, height: 760 }); await painted(page); await painted(page); };
+    expect(await change(page, shorter, '.sky', 300)).toBeLessThan(STILL);
   });
 });

@@ -52,9 +52,12 @@ li + li { margin-top: .35rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* No transitions at all, rather than very short ones: a short duration on everything makes every
+     element transition every change, so what a parent reveals stays hidden for a frame per level
+     (Safari then refuses to move focus into it). */
   *, *::before, *::after {
     scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
+    transition: none !important;
     animation-duration: .01ms !important;
   }
 }

@@ -92,6 +92,16 @@ test('the menu opens from the keyboard, closes with Escape and gives focus back'
   expect(await page.locator(menu).evaluate((el) => /** @type {HTMLElement} */ (el).inert)).toBe(true);
 });
 
+test('under reduced motion the menu is complete the moment it opens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const hidden = await page.evaluate(() => {
+    /** @type {HTMLElement} */ (document.querySelector('.cta-more')).click();
+    return [...document.querySelectorAll('#contact-menu *')].filter((el) => getComputedStyle(el).visibility !== 'visible' || Number(getComputedStyle(el).opacity) < 0.5).length;
+  });
+  expect(hidden).toBe(0);
+});
+
 test('leaving with the mouse never hides the link that has keyboard focus', async ({ page }) => {
   await page.goto('/services/');
   await page.locator(island).hover();

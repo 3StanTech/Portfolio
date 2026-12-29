@@ -84,9 +84,7 @@ a.glass, button.glass { color: var(--ink); }
 .pop { --radius: 24; position: absolute; top: calc(100% + 10px); right: 0; width: 300px; padding: 8px; display: grid; gap: 2px;
   clip-path: inset(0 0 calc(100% - 42px) calc(100% - var(--bw, 130px)) round 21px); opacity: 0; visibility: hidden;
   transition: clip-path var(--t-spring) var(--spring-soft), opacity 200ms var(--ease-out), visibility 0s linear var(--t-spring); }
-/* Opening never transitions visibility: under reduced motion Safari would still call the menu hidden
-   when focus moves into it, and refuse. */
-.pop.open { clip-path: inset(0 round 24px); opacity: 1; visibility: visible; transition: clip-path var(--t-spring) var(--spring-soft), opacity 160ms var(--ease-out); }
+.pop.open { clip-path: inset(0 round 24px); opacity: 1; visibility: visible; transition: clip-path var(--t-spring) var(--spring-soft), opacity 160ms var(--ease-out), visibility 0s; }
 .pop > * { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: none; border: 0; cursor: pointer; text-align: left; font: 500 15px/1.2 var(--f-body); color: var(--ink);
   opacity: 0; translate: 0 -4px; transition: opacity 240ms var(--ease-out), translate 420ms var(--spring-soft), background-color 150ms; }
 .pop.open > * { opacity: 1; translate: 0 0; }

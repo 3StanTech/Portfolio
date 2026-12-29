@@ -51,7 +51,7 @@ test('nothing on a desktop screen jumps while a page loads', async ({ browser, b
   }));
   console.log(shifts.join(', '));
   // Projects lays its first sheet over the capture once scripts run, which counts as 0.04.
-  expect(shifts.filter((line) => Number(line.split(' ')[1]) > 0.05), 'layout shift by page').toEqual([]);
+  expect(shifts.filter((line) => Number(line.split(' ')[1]) > (line.startsWith('/projects/ ') ? 0.05 : 0.025)), 'layout shift by page').toEqual([]);
 });
 
 // The first page of a visit opens under a black cover (warp.js): loaded is not yet visible.

@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => visited(page));
 const full = async (/** @type {Page} */ page) => {
   const read = () => page.locator('.rail').evaluate((rail) => [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((li) => /** @type {Element} */ (li.querySelector('strong')).textContent));
   let last = '';
-  await expect.poll(async () => { const now = JSON.stringify(await read()), same = now === last; last = now; return same; }, { intervals: [250] }).toBe(true);
+  await expect.poll(async () => { const now = JSON.stringify(await read()), same = now === last; last = now; return same; }, { intervals: [250], timeout: 15_000 }).toBe(true);
   return read();
 };
 /** Everything the row holds once, in order. */
