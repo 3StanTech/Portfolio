@@ -1,7 +1,7 @@
 // Home (glass overhaul): the selected work rail (paddles and a 5s tour) and the process
 // rail that draws as the scope band scrolls in. Ported from the approved mock.
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+import { $, $$, need, inside } from './dom.js';
+
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 // Save-Data: no autoplay (it would fetch every capture) and no scroll-drawn rail.
 const saveData = document.documentElement.classList.contains('save-data');
@@ -16,7 +16,7 @@ const saveData = document.documentElement.classList.contains('save-data');
 // loaded or the copy itself comes into view. Without this script the tiles stay a plain strip.
 const rail = $('[data-rail]'), works = $('.works');
 if (rail && works) {
-  const real = [...rail.children];
+  const real = $$(':scope > li', rail);
   const count = real.length;
   const copyLimit = Math.min(6, count);
   // Copies are made in a document with no window, where images never load: cloning a tile
@@ -26,22 +26,26 @@ if (rail && works) {
     const c = scratch.importNode(li, true);
     c.setAttribute('aria-hidden', 'true'); c.dataset.railCopy = '';
     for (const f of $$('a, button', c)) f.tabIndex = -1;
-    const img = $('img', c);
-    if (img) { img.loading = 'lazy'; img.dataset.src = img.getAttribute('src'); img.dataset.srcset = img.getAttribute('srcset') || ''; img.removeAttribute('srcset'); img.removeAttribute('src'); }
+    const img = /** @type {HTMLImageElement | null} */ ($('img', c));
+    if (img) { img.loading = 'lazy'; img.dataset.src = img.getAttribute('src') || ''; img.dataset.srcset = img.getAttribute('srcset') || ''; img.removeAttribute('srcset'); img.removeAttribute('src'); }
     return c;
   });
   const before = copy(), after = copy();
   rail.prepend(...before); rail.append(...after);
   const feed = (img) => { if (!img.dataset.src) return; if (img.dataset.srcset) img.srcset = img.dataset.srcset; img.src = img.dataset.src; delete img.dataset.src; };
   real.forEach((li, k) => {
-    const orig = $('img', li); if (!orig) return;
-    const copies = [before[k], after[k]].map((c) => $('img', c));
+    const orig = /** @type {HTMLImageElement | null} */ ($('img', li)); if (!orig) return;
+    const copies = [before[k], after[k]].flatMap((c) => $$('img', c));
     if (orig.complete && orig.naturalWidth) copies.forEach(feed);
     else orig.addEventListener('load', () => copies.forEach(feed), { once: true });
   });
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { feed(e.target); io.unobserve(e.target); } }, { root: rail });
-    for (const c of [...before, ...after]) { const img = $('img', c); if (img?.dataset.src) io.observe(img); }
+    // A capture asked for by script holds back the load event even when it is lazy, so the
+    // copies wait for that event before they fetch anything of their own.
+    const watch = () => { for (const c of [...before, ...after]) { const img = $('img', c); if (img?.dataset.src) io.observe(img); } };
+    if (document.readyState === 'complete') watch();
+    else addEventListener('load', watch, { once: true });
   }
 
   // Tiles snap to the centre, so the full tiles sit in the middle with equal slivers of the
@@ -58,7 +62,9 @@ if (rail && works) {
   const at = () => Math.round((rail.scrollLeft - base()) / step());
   const full = Math.floor((rail.clientWidth + 18) / step());
   let pos = Math.max(0, Math.floor((full - 1) / 2)), pending = false, touching = false, settle = 0;
-  // Start with the first build as the leftmost full tile.
+  // Start with the first build as the leftmost full tile. The copies above turned on centre
+  // snapping (g4.css); nothing may change the snapping after this, or the browser pulls the row
+  // back to the tile it had snapped before.
   rail.scrollTo({ left: base() + pos * step(), behavior: 'instant' });
   const wrap = () => {
     if (pos >= 0 && pos < count) return;
@@ -76,7 +82,7 @@ if (rail && works) {
   // A lifted finger settles the row only once scrolling has been idle for 160ms; any scroll
   // (momentum included) clears that wait, and scrollend then settles it where supported.
   const native = 'onscrollend' in window;
-  const idle = () => { clearTimeout(settle); settle = setTimeout(settled, 160); };
+  const idle = () => { clearTimeout(settle); settle = window.setTimeout(settled, 160); };
   rail.addEventListener('touchend', () => { touching = false; idle(); }, { passive: true });
   rail.addEventListener('touchcancel', () => { touching = false; }, { passive: true });
   for (const t of ['pointerdown', 'wheel', 'keydown']) rail.addEventListener(t, () => { pending = false; }, { passive: true });
@@ -95,13 +101,13 @@ if (rail && works) {
     if (behavior() === 'instant') settled();
   };
   const paddles = $$('.paddle', works);
-  for (const b of paddles) b.addEventListener('click', () => { setPlaying(false); go(+b.dataset.dir); });
+  for (const b of paddles) b.addEventListener('click', () => { setPlaying(false); go(Number(b.dataset.dir)); });
 
   // Tour: one tile to the right every 5s, never back, with no visible timer. It holds while
   // the pointer or focus is on the work, while the rail is off screen and while the tab is
   // hidden (WCAG 2.2.2); the glass button pauses or plays it; reduced motion and Save-Data
   // start it paused.
-  const tourBtn = $('.rail-tour', works);
+  const tourBtn = need('.rail-tour', works);
   let playing = !reduce.matches && !saveData, holdPointer = false, holdFocus = works.contains(document.activeElement), onScreen = true, timer = 0;
   const running = () => playing && !holdPointer && !holdFocus && onScreen && !document.hidden;
   const restart = () => {
@@ -134,7 +140,7 @@ if (rail && works) {
   works.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; holdPointer = true; restart(); });
   works.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; holdPointer = false; restart(); });
   works.addEventListener('focusin', () => { holdFocus = true; restart(); });
-  works.addEventListener('focusout', (e) => { if (!works.contains(e.relatedTarget)) { holdFocus = false; restart(); } });
+  works.addEventListener('focusout', (e) => { if (!inside(works, e.relatedTarget)) { holdFocus = false; restart(); } });
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; restart(); }).observe(rail);
   document.addEventListener('visibilitychange', restart);
   // Intent events distinguish visitor browsing from scrolls caused by the tour itself.

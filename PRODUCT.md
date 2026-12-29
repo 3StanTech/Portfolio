@@ -49,8 +49,8 @@ above. Every confident move must stay instantly legible to a café owner on a ph
 
 ## Evidence on Hand
 
-Canonical working projects currently on the site (see `src/content/projects/` and
-`master.md`): Omni-Reviewer, a study app built for a paying student client, with a
+Canonical working projects currently on the site (see
+`src/content/projects/`): Omni-Reviewer, a study app built for a paying student client, with a
 sample-only public demo; Order Management System + CRM Dashboard, paid commercial
 work for an unnamed café, with a sample-data public demo; Herminia's Food as an
 art-directed commercial demo; Fundsicles, a commercial expense tracker with a
@@ -74,8 +74,8 @@ pricing, or live-client claims beyond what these sources support.
    glance away.
 4. **Confident, never loud.** Bold type, decisive color, and purposeful motion —
    but readability wins every tie. Sharp, not noisy.
-5. **Warm the navy.** Navy earns trust; amber, type, and plain human copy supply
-   the personality. Never faceless-corporate, never cheap-template.
+5. **Warm the dark.** Black, glass and a hint of navy earn trust; amber, type, and plain human
+   copy supply the personality. Never faceless-corporate, never cheap-template.
 
 ## Accessibility & Inclusion
 

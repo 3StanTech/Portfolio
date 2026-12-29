@@ -56,7 +56,7 @@ const ordered = groups.flatMap(({ projects }) => projects);
           <div class="ins-cover-wrap">
             <div class="ins-cover">
               <Image class="desk" src={d.shots.desktop} alt={`${d.title} on a desktop screen`} widths={[640, 960, 1280, 1600]} sizes="(max-width: 960px) 92vw, 52rem" loading={i === 0 ? 'eager' : 'lazy'} />
-              <Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" />
+              <Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" fetchpriority="low" />
               <span class="flip-hint glass" data-kind="dark" data-tier="regular" data-pill aria-hidden="true"><svg class="to-phone"><use href="#i-handset" /></svg><svg class="to-desk"><use href="#i-desk" /></svg></span>
             </div>
           </div>
@@ -102,7 +102,3 @@ const ordered = groups.flatMap(({ projects }) => projects);
     })}
   </section>
 </div>
-
-<script>
-  import '../scripts/projects.js';
-</script>

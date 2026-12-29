@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "noImplicitAny": false,
+    "types": ["node"]
+  },
+  "include": ["src/env.d.ts", "src/scripts/**/*", "scripts/**/*", "tests/**/*", "*.config.*"],
+  "exclude": ["node_modules/**/*"]
+}

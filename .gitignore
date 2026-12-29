@@ -39,3 +39,7 @@ AGENTS.md
 portfolio-progress-after-continue.md
 cleanup-public-repos.sh
 # <<< repo-hygiene <<<
+
+# Browser test output
+test-results/
+playwright-report/

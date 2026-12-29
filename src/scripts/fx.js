@@ -3,10 +3,9 @@
 // morph on the tour buttons, and the cursor spotlight on glass panels. Ported from the
 // approved mock's fx.js without its review sheet, URL switches or storage.
 // Nothing runs under prefers-reduced-motion or Save-Data.
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const root = document.documentElement;
-const off = matchMedia('(prefers-reduced-motion: reduce)').matches || root.classList.contains('save-data');
+import { $, $$ } from './dom.js';
+import { still } from './space.js';
+
 
 // ---------- Headline: one amber sweep after the words land, then a glow on the accent ----------
 function sweep(h1) {
@@ -53,10 +52,10 @@ function morph(b) {
 }
 
 // ---------- Cursor spotlight on glass panels ----------
+// Each of these is positioned in g4.css, at every width, so the light can fill it.
 const SPOT = '.tile, .prail, .works-head .hire, .ins-body.glass';
 function spot(el) {
-  if (el._fxSpot) return; el._fxSpot = true;
-  if (getComputedStyle(el).position === 'static') el.classList.add('fx-rel');
+  if ($(':scope > .fx-spot', el)) return;
   el.insertAdjacentHTML('beforeend', '<span class="fx-spot" aria-hidden="true"></span>');
   el.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
@@ -67,7 +66,7 @@ function spot(el) {
   el.addEventListener('pointerleave', () => el.classList.remove('fx-lit'));
 }
 
-if (!off) {
+if (!still()) {
   for (const h1 of $$('[data-words]')) {
     const n = $$('.w', h1).length;
     // The last word lands at 80ms + (n - 1) * 55ms + 760ms; the sweep starts then.

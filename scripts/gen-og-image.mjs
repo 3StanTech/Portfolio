@@ -115,11 +115,11 @@ function outlineText(svg) {
       const spacing = Number(pick(run, 'letter-spacing', 0));
       const fill = pick(run, 'fill');
       for (const ch of run.text.replace(/\s+/g, ' ')) {
-        if (ch === ' ' && (!glyphs.length || glyphs.at(-1).ch === ' ')) continue;
+        if (ch === ' ' && (!glyphs.length || glyphs.at(-1)?.ch === ' ')) continue;
         glyphs.push({ ch, font, spacing, fill });
       }
     }
-    while (glyphs.length && glyphs.at(-1).ch === ' ') glyphs.pop();
+    while (glyphs.at(-1)?.ch === ' ') glyphs.pop();
     const label = glyphs.map((g) => g.ch).join('');
     const { paths, right } = layout(glyphs, x, y, size);
     const limit = y < LOGO_Y + LOGO_SIZE + size ? LOGO_X - TEXT_GAP : FRAME_RIGHT - TEXT_GAP;
@@ -161,6 +161,6 @@ try {
 
   console.log(`[og-image] regenerated og-image.png (${info.width}x${info.height}) as the black G4 card`);
 } catch (err) {
-  console.error('[og-image] failed to regenerate PNG:', err.message);
+  console.error('[og-image] failed to regenerate PNG:', err instanceof Error ? err.message : err);
   process.exit(1);
 }

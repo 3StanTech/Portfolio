@@ -1,0 +1,54 @@
+/* The site's fonts, all self-hosted and OFL. The full Fontsource files come first; the two
+   first-screen faces are then declared again from small files that hold only the characters the
+   copy uses (npm run fonts). For a character in both, the browser takes the later rule, so the
+   full files are fetched only by a page with a character outside the range. */
+@import '@fontsource-variable/geist';
+@import '@fontsource/geist-mono/latin-500.css';
+@import '@fontsource/dm-serif-display/latin-400-italic.css';
+
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/geist-basic.woff2') format('woff2-variations');
+  unicode-range: U+20-7E, U+B7, U+C9, U+E9, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: 'DM Serif Display';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../assets/fonts/dm-serif-display-italic-basic.woff2') format('woff2');
+  unicode-range: U+20-7E, U+B7, U+C9, U+E9, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+
+/* What shows until those arrive: system fonts scaled to the same widths and line heights (measured
+   on the site's own headings), so no line re-wraps and nothing moves when they swap. */
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 100 599;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 103%;
+  ascent-override: 97.6%;
+  descent-override: 28.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 101.9%;
+  ascent-override: 98.6%;
+  descent-override: 28.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'DM Serif Fallback';
+  font-style: italic;
+  src: local('Georgia Italic'), local('Georgia-Italic');
+  size-adjust: 94.6%;
+  ascent-override: 109.5%;
+  descent-override: 35.4%;
+  line-gap-override: 0%;
+}

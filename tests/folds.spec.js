@@ -1,0 +1,79 @@
+// The panels that fold their text (Home's process rail, the Services tiers): what is shown, what
+// the "+" announces and what stays in the accessibility tree always agree, and nothing jumps.
+import { PHONE, test, expect, visited, painted } from './site.js';
+
+test.beforeEach(({ page }) => visited(page));
+/** @typedef {import('@playwright/test').Page} Page */
+const panels = (/** @type {Page} */ page) => page.locator('.rv').evaluateAll((all) => all.map((el) => {
+  const body = /** @type {Element} */ (el.querySelector('.dia, li > p'));
+  return { open: body.getBoundingClientRect().height > 20 && Number(getComputedStyle(body).opacity) > 0.9, said: el.querySelector('.rv-tog')?.getAttribute('aria-expanded') === 'true' };
+}));
+const top = (/** @type {Page} */ page) => page.locator('.closer').evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
+/** Waits until no panel is still opening or folding. */
+const settle = async (/** @type {Page} */ page) => {
+  await page.waitForTimeout(100);
+  await painted(page);
+  await expect.poll(() => page.locator('.rv').evaluateAll((all) => all.flatMap((el) => el.getAnimations({ subtree: true })).filter((a) => a instanceof CSSTransition).length)).toBe(0);
+};
+
+for (const route of ['/', '/services/']) {
+  test(`${route} opens one panel at a time and moves nothing below it`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    await settle(page);
+    const count = await page.locator('.rv').count(), start = await top(page), heights = () => page.locator('.rv').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)));
+    const folded = await heights();
+    for (let i = 0; i < count; i++) {
+      await page.locator('.rv').nth(i).hover();
+      await settle(page);
+      const now = await panels(page), tall = await heights();
+      expect(now.map((p) => p.open), `hovering panel ${i + 1}`).toEqual(now.map((_, k) => k === i));
+      expect(now.every((p) => p.open === p.said)).toBe(true);
+      expect(tall.filter((h, k) => k !== i), 'the others keep their folded height').toEqual(folded.filter((_, k) => k !== i));
+      expect(await top(page)).toBe(start);
+    }
+    await page.mouse.move(2, 2);
+    await settle(page);
+    expect((await panels(page)).some((p) => p.open || p.said)).toBe(false);
+    // Folded text is clipped, never removed: screen readers still read it.
+    expect(await page.locator('.rv :is(.dia, li > p)').evaluateAll((all) => all.every((el) => { const s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden'; }))).toBe(true);
+  });
+
+  test(`${route} opens a panel for keyboard focus and folds it after`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(route);
+    await settle(page);
+    const control = page.locator('.rv').first().locator(route === '/' ? '.rv-tog' : 'a');
+    await page.keyboard.press('Tab');
+    await control.focus();
+    await settle(page);
+    expect((await panels(page))[0]).toEqual({ open: true, said: true });
+    await page.keyboard.press('Shift+Tab');
+    await settle(page);
+    expect((await panels(page))[0]).toEqual({ open: false, said: false });
+  });
+}
+
+test.describe('by touch', () => {
+  test.use(PHONE);
+  for (const route of ['/', '/services/']) {
+    test(`${route} opens and folds with a tap on "+" and reserves no gap`, async ({ page }) => {
+      await page.goto(route);
+      await settle(page);
+      const start = await top(page), plus = page.locator('.rv-tog').first();
+      const under = await page.locator('.rv').evaluateAll((all) => all.flatMap((el) => {
+        const button = /** @type {Element} */ (el.querySelector('.rv-tog')).getBoundingClientRect(), x = button.left + button.width / 2 - 8, y = button.top + button.height / 2 - 8;
+        return [...el.querySelectorAll('h2, h3, .svc-tag, .badge')].filter((label) => { const text = document.createRange(); text.selectNodeContents(label); const r = label.matches('.badge') ? label.getBoundingClientRect() : text.getBoundingClientRect(); return r.right > x && r.left < x + 16 && r.bottom > y && r.top < y + 16; }).map((label) => label.textContent);
+      }));
+      expect(under, 'labels the "+" is drawn over').toEqual([]);
+      expect(await page.locator('.rv').evaluateAll((all) => all.map((el) => getComputedStyle(el).marginBottom))).toEqual((await panels(page)).map(() => '0px'));
+      await plus.tap(); await settle(page);
+      expect((await panels(page))[0]).toEqual({ open: true, said: true });
+      expect(await top(page)).toBeGreaterThan(start);
+      await plus.tap(); await settle(page);
+      expect((await panels(page))[0]).toEqual({ open: false, said: false });
+      expect(await top(page)).toBe(start);
+    });
+  }
+});

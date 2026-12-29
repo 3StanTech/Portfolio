@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import CTA from '../components/CTA.astro';
 import Closer from '../components/Closer.astro';
@@ -23,12 +23,14 @@ const values = [
   'Learn, refine, repeat.',
 ];
 ---
-<Base title="About | Tristan Dolfo" description="About Tristan Dolfo, a full-stack developer building reliable websites and business systems for small teams worldwide." canonical="/about/">
+<Base title="About | Tristan Dolfo" description="About Tristan Dolfo, a full-stack developer building reliable websites and business systems for small teams worldwide." canonical="/about/" accentHeading>
   <section class="about-top">
     <div class="container about-mast">
       <div class="about-portrait glass" data-kind="dark" data-tier="clear" data-lens="none">
-        <Image
+        <Picture
           src={profilePhoto}
+          formats={['avif']}
+          fallbackFormat="webp"
           alt="Portrait of Tristan Dolfo, smiling, in a navy coat and grey scarf"
           width={1122}
           height={1402}

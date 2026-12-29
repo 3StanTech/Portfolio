@@ -7,10 +7,17 @@
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "resume": "node scripts/gen-resume.mjs",
     "og-image": "node scripts/gen-og-image.mjs",
+    "fonts": "node scripts/gen-fonts.mjs",
     "prebuild": "node scripts/gen-og-image.mjs",
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro check && ASTRO_TELEMETRY_DISABLED=1 astro build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
-    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check"
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check && tsc -p tsconfig.scripts.json",
+    "lint": "eslint . && stylelint 'src/styles/*.css' && knip",
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:site": "node scripts/check-site.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "test": "playwright test",
+    "verify": "npm run check && npm run lint && npm run check:docs && npm run build && npm run check:site && npm test"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -24,5 +31,24 @@
     "opentype.js": "^2.0.0",
     "sharp": "^0.35.5",
     "typescript": "^5.8.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "knip": "^6.59.0",
+    "node-html-parser": "^9.0.25",
+    "smol-toml": "^1.9.1",
+    "stylelint": "^18.3.0",
+    "subset-font": "^2.10.0",
+    "typescript-eslint": "^8.79.0"
+  },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
+    "semver": "^7.8.6"
   }
 }

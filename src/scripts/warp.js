@@ -4,25 +4,27 @@
 // html.bh-cover before first paint, from a sessionStorage flag) and emerges from the centre
 // over content that is already loading. The first page of a visit plays the full fall-in
 // (streaks, a ring growing past the screen); links to Projects, Services, About and a case
-// study play the short warp. It never locks input: the canvas takes no pointer events and any
+// study play the short warp. Both open the headline within a second of the page starting to load
+// (tests/speed.spec.js). It never locks input: the canvas takes no pointer events and any
 // click, key, wheel or touch finishes the arrival. Luminance eases; no flash. Reduced motion
 // and Save-Data get a plain cut. If this script never runs, the cover lifts itself after 3 s.
-import { clamp, easeOutCubic, easeInCubic, mulberry, rgb, color, still } from './space.js';
+import { targetOf } from './dom.js';
+import { clamp, easeOutCubic, easeInCubic, mulberry, rgb, color, still, context } from './space.js';
 
-const DUR = { full: 2000, warp: 620, leave: 340, skip: 160 };
+const DUR = { full: 700, warp: 620, leave: 340, skip: 160 };
 const TARGET = [/^\/(projects|services|about)\/$/, /^\/projects\/[^/]+\/$/];
 
 export function startWarp() {
   const root = document.documentElement;
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null;
-  const pal = { page: color('--page'), hot: rgb('--rim-4', '255 214 160'), white: rgb('--rim-5', '255 246 234'), amber: rgb('--rim-3', '233 162 92'), steel: rgb('--steel-light-rgb', '157 187 230'), streak: rgb('--meteor', '255 250 242') };
+  const pal = { page: color('--page'), hot: rgb('--rim-4'), white: rgb('--rim-5'), amber: rgb('--rim-3'), steel: rgb('--steel-light-rgb'), streak: rgb('--meteor') };
   const rand = mulberry(9);
   const streaks = Array.from({ length: 110 }, () => ({ a: rand() * 6.283, r0: rand(), z: 0.3 + 0.7 * rand(), c: rand() > 0.85 ? pal.steel : rand() > 0.85 ? pal.amber : pal.streak }));
 
   function ensure() {
     if (cv) return;
     cv = document.createElement('canvas'); cv.className = 'bh-warp'; cv.setAttribute('aria-hidden', 'true');
-    document.body.append(cv); ctx = cv.getContext('2d'); size();
+    document.body.append(cv); ctx = context(cv); size();
     addEventListener('resize', size);
   }
   function size() {
@@ -100,7 +102,7 @@ export function startWarp() {
   const isTarget = (url) => url.origin === location.origin && !(url.pathname === location.pathname && url.hash) && TARGET.some((re) => re.test(url.pathname));
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest?.('a[href]');
+    const a = /** @type {HTMLAnchorElement | null | undefined} */ (targetOf(e)?.closest('a[href]'));
     if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     const url = new URL(a.href, location.href);
     if (!isTarget(url) || still()) return;

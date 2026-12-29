@@ -12,7 +12,7 @@
 // Horizons: [data-horizon="in"] (the hero; you fall in scrolling down) and
 // [data-horizon="out"] (the closer; you leave into the footer). Pages with neither get no hole.
 // Under reduced motion or Save-Data: a still interior and rim, no embers, sweep or ripple.
-import { mulberry, approach, smooth, clamp, easeInOutCubic, rgb, curve, sagAt, slopeAt, still } from './space.js';
+import { mulberry, approach, smooth, clamp, easeInOutCubic, rgb, curve, sagAt, slopeAt, still, context } from './space.js';
 
 // The soft rim: blurred bands (bloom, glow) and a sharp core, each layer's alpha rising with heat.
 const SPEC = {
@@ -23,7 +23,7 @@ const SPEC = {
 };
 
 export function startHole() {
-  const marks = [...document.querySelectorAll('[data-horizon]')];
+  const marks = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-horizon]')]);
   if (!marks.length) return null;
   const layer = document.createElement('div'); layer.className = 'bh-layer'; layer.setAttribute('aria-hidden', 'true');
   const box = document.createElement('div'); box.className = 'bh-hole';
@@ -31,20 +31,43 @@ export function startHole() {
   box.append(inCv); layer.append(box);
   const sky = document.querySelector('.sky');
   (sky ? sky.after(layer) : document.body.prepend(layer));
-  const inCtx = inCv.getContext('2d');
+  const inCtx = context(inCv);
 
+  /** @typedef {{ bloom: HTMLCanvasElement, glow: HTMLCanvasElement, core: HTMLCanvasElement }} Layers */
+  /**
+   * One horizon. apex, top and h (CSS px in the page) and layers are filled in by measure().
+   * @typedef {object} Rim
+   * @property {HTMLElement} el
+   * @property {string | undefined} dir "in" or "out"
+   * @property {HTMLCanvasElement} cv
+   * @property {CanvasRenderingContext2D} ctx
+   * @property {HTMLCanvasElement} tmp scratch canvas for one masked band
+   * @property {number} heat
+   * @property {number | null} lastP
+   * @property {boolean} armed
+   * @property {{ t0: number, s: number } | null} ev the running sweep, if any
+   * @property {{ x: number, y: number, vx: number, vy: number, life: number, max: number }[]} embers
+   * @property {{ x: number, y: number, age: number }[]} flares
+   * @property {number} apex
+   * @property {number} top
+   * @property {number} h
+   * @property {Layers} layers
+   */
   const rims = marks.map((el) => {
     const cv = document.createElement('canvas'); cv.className = 'bh-rim'; layer.append(cv);
-    return { el, dir: el.dataset.horizon, cv, ctx: cv.getContext('2d'), heat: 0.3, lastP: null, armed: true, ev: null, embers: [], flares: [], layers: null };
+    const blank = document.createElement('canvas');
+    /** @type {Rim} */
+    const rim = { el, dir: el.dataset.horizon, cv, ctx: context(cv), tmp: document.createElement('canvas'), heat: 0.3, lastP: null, armed: true, ev: null, embers: [], flares: [], apex: 0, top: 0, h: 0, layers: { bloom: blank, glow: blank, core: blank } };
+    return rim;
   });
   const rIn = rims.find((r) => r.dir === 'in'), rOut = rims.find((r) => r.dir === 'out');
 
   let w = 0, vh = 0, lastW = -1, dpr = 1, geom = null, maxSag = 0, G = 140, kk = 1, docH = 0, boxTop = 0, boxH = 0, holeMid = 0, inH = 0;
   const pal = {};
   const readPal = () => Object.assign(pal, {
-    r1: rgb('--rim-1', '194 65 12'), r2: rgb('--rim-2', '217 110 30'), r3: rgb('--rim-3', '233 162 92'), r4: rgb('--rim-4', '255 214 160'), r5: rgb('--rim-5', '255 246 234'),
-    sweep: rgb('--rim-sweep', '255 244 228'), ember: rgb('--ember-rgb', '233 162 92'), emberHot: rgb('--ember-hot-rgb', '255 227 190'),
-    steelLight: rgb('--steel-light-rgb', '157 187 230'), white: '255,255,255',
+    r1: rgb('--rim-1'), r2: rgb('--rim-2'), r3: rgb('--rim-3'), r4: rgb('--rim-4'), r5: rgb('--rim-5'),
+    sweep: rgb('--rim-sweep'), ember: rgb('--ember-rgb'), emberHot: rgb('--ember-hot-rgb'),
+    steelLight: rgb('--steel-light-rgb'), white: '255,255,255',
   });
 
   // ---------- Layout (on resize and when the page's height changes; never per frame) ----------
@@ -58,7 +81,7 @@ export function startHole() {
     G = Math.round(210 * kk); // room for the widest blurred band, so it never clips
     const sy = scrollY;
     const b = document.body.getBoundingClientRect();
-    docH = Math.ceil(b.bottom + sy + parseFloat(getComputedStyle(document.body).marginBottom || 0));
+    docH = Math.ceil(b.bottom + sy + (parseFloat(getComputedStyle(document.body).marginBottom) || 0));
     layer.style.height = docH + 'px';
     for (const r of rims) {
       const rc = r.el.getBoundingClientRect();
@@ -68,7 +91,7 @@ export function startHole() {
       r.cv.style.top = r.top + 'px'; r.cv.style.height = r.h + 'px';
       r.cv.width = Math.round(w * dpr); r.cv.height = Math.round(r.h * dpr);
       r.layers = prerender(r);
-      r.tmp = r.tmp || document.createElement('canvas'); r.tmp.width = r.cv.width; r.tmp.height = r.cv.height;
+      r.tmp.width = r.cv.width; r.tmp.height = r.cv.height;
     }
     boxTop = rIn ? rIn.apex : 0;
     const bottom = rOut ? rOut.apex : docH;
@@ -89,11 +112,12 @@ export function startHole() {
   // ---------- Rim pre-render ----------
   // Each blurred pass draws only a stroke's shadow (the path is moved off-canvas and the shadow
   // offset brings it back): a smooth Gaussian, never a stack of hard-edged bands.
+  /** @param {Rim} r @returns {Layers} */
   function prerender(r) {
-    const W = r.cv.width, H = r.cv.height, out = {};
-    for (const name of ['bloom', 'glow', 'core']) {
+    const W = r.cv.width, H = r.cv.height;
+    const pass = (/** @type {'bloom' | 'glow' | 'core'} */ name) => {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      const c = cv.getContext('2d'); c.lineCap = 'round'; c.lineJoin = 'round';
+      const c = context(cv); c.lineCap = 'round'; c.lineJoin = 'round';
       for (const p of SPEC[name]) {
         const lw = Math.max(0.8, p.lw * (p.blur ? kk : Math.max(0.85, kk))) * dpr;
         const shift = p.blur ? W + 400 : 0;
@@ -109,9 +133,9 @@ export function startHole() {
       const g = c.createLinearGradient(0, 0, W, 0), [d0, d1] = SPEC.doppler;
       g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, `rgba(0,0,0,${d1 / d0})`);
       c.fillStyle = g; c.fillRect(0, 0, W, H);
-      out[name] = cv;
-    }
-    return out;
+      return cv;
+    };
+    return { bloom: pass('bloom'), glow: pass('glow'), core: pass('core') };
   }
 
   const interior = well(inCtx, inCv, pal, schedule);
@@ -122,7 +146,7 @@ export function startHole() {
 
   // A soft band of one pre-rendered layer, centred at u (0..1 across the width).
   function band(r, src, uc, half, alpha, colour) {
-    const tc = r.tmp.getContext('2d'), W = r.tmp.width, H = r.tmp.height;
+    const tc = context(r.tmp), W = r.tmp.width, H = r.tmp.height;
     tc.globalCompositeOperation = 'copy'; tc.globalAlpha = 1; tc.drawImage(src, 0, 0);
     tc.globalCompositeOperation = 'destination-in';
     const g = tc.createLinearGradient(0, 0, W, 0), add = (u, a) => { if (u > 0 && u < 1) g.addColorStop(u, `rgba(0,0,0,${a})`); };
@@ -342,7 +366,7 @@ function well(ctx, cv, pal, onChange) {
       const rebuild = hw !== bw; bw = hw; bh = hh; bcw = cw; bch = ch;
       Rm = Math.hypot(hw / 2, hh / 2 / 0.82) + 40;
       clearTimeout(recountT);
-      if (rebuild) recount(true); else recountT = setTimeout(() => { recount(false); onChange(); }, 250);
+      if (rebuild) recount(true); else recountT = window.setTimeout(() => { recount(false); onChange(); }, 250);
     },
     draw(info, dt, frozen, speed) {
       const dpr = Math.min(2, devicePixelRatio || 1);

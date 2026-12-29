@@ -5,17 +5,16 @@
 // dialog is open (so its trigger stays visible to take focus back), while the Inspector is
 // off screen and while the tab is hidden (WCAG 2.2.2); reduced motion and Save-Data (each
 // step fetches a capture) start it paused.
+import { $, $$, need, targetOf, inside } from './dom.js';
 import { adapt, adaptAll, mountLenses } from './site.js';
 
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const saveData = document.documentElement.classList.contains('save-data');
 const stacked = matchMedia('(max-width: 960px)');
 const scrollBehavior = () => reduce.matches || saveData ? 'instant' : 'smooth';
 
 for (const ins of $$('[data-ins]')) {
-  const links = $$('.ins-pick', ins), builds = $$('.ins-build', ins), list = $('.ins-list', ins);
+  const links = $$('.ins-pick', ins), builds = $$('.ins-build', ins), list = need('.ins-list', ins);
   if (!links.length || links.length !== builds.length) continue;
   // Native fragment links keep the index usable and stable before enhancement.
   const picks = links.map(link => {
@@ -30,12 +29,12 @@ for (const ins of $$('[data-ins]')) {
     return button;
   });
   for (const panel of $$('[data-tab-panel]', ins)) panel.setAttribute('role', 'tabpanel');
-  const panel = $('.ins-panel', ins);
+  const panel = need('.ins-panel', ins);
   let cur = -1;
 
   const placeLens = () => {
     const b = picks[cur]; if (!b) return;
-    list.style.setProperty('--ly', b.parentElement.offsetTop + 'px');
+    list.style.setProperty('--ly', (b.parentElement?.offsetTop ?? 0) + 'px');
     list.style.setProperty('--lh', b.offsetHeight + 'px');
   };
   const placeTab = (build) => {
@@ -44,14 +43,14 @@ for (const ins of $$('[data-ins]')) {
     tl.style.setProperty('--tx', sel.offsetLeft + 'px'); tl.style.setProperty('--tw', sel.offsetWidth + 'px');
   };
   const selectTab = (tab, focus = false) => {
-    const tl = tab.parentElement;
-    for (const t of $$('[role="tab"]', tl)) {
+    const build = tab.closest('.ins-build');
+    for (const t of $$('[role="tab"]', build)) {
       const on = t === tab;
       t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      need(`#${t.getAttribute('aria-controls')}`, build).hidden = !on;
     }
     if (focus) tab.focus();
-    placeTab(tab.closest('.ins-build'));
+    placeTab(build);
   };
 
   // Tabs, the capture flip and the hidden panels are set up once per build.
@@ -65,7 +64,7 @@ for (const ins of $$('[data-ins]')) {
       });
     });
     if (tabs[0]) selectTab(tabs[0]);
-    const image = $('.ins-cover', build), title = $('.ins-title', build).textContent.trim();
+    const image = need('.ins-cover', build), title = need('.ins-title', build).textContent.trim();
     const cover = document.createElement('button');
     cover.type = 'button';
     cover.className = 'ins-cover';
@@ -80,7 +79,7 @@ for (const ins of $$('[data-ins]')) {
       requestAnimationFrame(() => { placeTab(build); adaptAll(); });
       cover.setAttribute('aria-label', `${title}: show the ${on ? 'desktop' : 'phone'} view`);
     });
-    $('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt($('.ins-body', build)), 60); });
+    need('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt(need('.ins-body', build)), 60); });
   }
 
   const select = (i, { focus = false, swap = true } = {}) => {
@@ -90,11 +89,9 @@ for (const ins of $$('[data-ins]')) {
     picks.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
     builds.forEach((b, k) => b.classList.toggle('is-current', k === i));
     const build = builds[i];
-    // Loading the hidden builds' captures waits until they are shown.
-    for (const img of $$('img[loading="lazy"]', build)) img.loading = 'eager';
-    if (swap) for (const el of [$('.ins-body', build), $('.ins-cover-wrap', build)]) { el.classList.remove('ins-swap'); void el.offsetWidth; el.classList.add('ins-swap'); }
+    if (swap) for (const el of $$('.ins-body, .ins-cover-wrap', build)) { el.classList.remove('ins-swap'); void el.offsetWidth; el.classList.add('ins-swap'); }
     placeLens();
-    requestAnimationFrame(() => { placeTab(build); mountLenses(build); adapt($('.ins-body', build)); });
+    requestAnimationFrame(() => { placeTab(build); mountLenses(build); adapt(need('.ins-body', build)); });
     if (focus) picks[i].focus({ preventScroll: true });
     restart();
   };
@@ -110,7 +107,7 @@ for (const ins of $$('[data-ins]')) {
     b.addEventListener('click', (e) => {
       pick(i, { scroll: true });
       if (!e.detail) {
-        $('.ins-cover', builds[i]).focus({ preventScroll: true });
+        need('.ins-cover', builds[i]).focus({ preventScroll: true });
         if (!stacked.matches) land();
       }
     });
@@ -130,12 +127,12 @@ for (const ins of $$('[data-ins]')) {
       if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
     });
   });
-  $('.ins-prev', ins).addEventListener('click', () => pick(cur - 1));
-  $('.ins-next', ins).addEventListener('click', () => pick(cur + 1));
+  need('.ins-prev', ins).addEventListener('click', () => pick(cur - 1));
+  need('.ins-next', ins).addEventListener('click', () => pick(cur + 1));
   for (const action of $$('.ins-actions a, .ins-actions .details', ins)) action.addEventListener('click', () => setTour(false));
 
   // ---------- Tour ----------
-  const tourBtn = $('.ins-tour', ins);
+  const tourBtn = need('.ins-tour', ins);
   let touring = !reduce.matches && !saveData, holdPointer = false, holdFocus = ins.contains(document.activeElement), onScreen = true, timer = 0;
   const dialogOpen = () => document.querySelector('dialog.pm[open]') !== null;
   const running = () => touring && !holdPointer && !holdFocus && !dialogOpen() && onScreen && document.visibilityState === 'visible';
@@ -162,7 +159,7 @@ for (const ins of $$('[data-ins]')) {
   ins.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; holdPointer = true; restart(); });
   ins.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; holdPointer = false; restart(); });
   ins.addEventListener('focusin', () => { holdFocus = true; restart(); });
-  ins.addEventListener('focusout', (e) => { if (!ins.contains(e.relatedTarget)) { holdFocus = false; restart(); } });
+  ins.addEventListener('focusout', (e) => { if (!inside(ins, e.relatedTarget)) { holdFocus = false; restart(); } });
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; restart(); }).observe(ins);
   document.addEventListener('visibilitychange', restart);
   const dialogObserver = new MutationObserver(restart);
@@ -179,7 +176,7 @@ for (const ins of $$('[data-ins]')) {
   addEventListener('hashchange', openHash);
   // Re-activating the current hash does not dispatch hashchange.
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href]');
+    const a = /** @type {HTMLAnchorElement | null | undefined} */ (targetOf(e)?.closest('a[href]'));
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
     const url = new URL(a.href);
     if (url.origin === location.origin && url.pathname === location.pathname && url.search === location.search && url.hash === location.hash && fromHash() >= 0) {
@@ -201,7 +198,7 @@ for (const ins of $$('[data-ins]')) {
     if (!width) return;
     let tallest = 0;
     for (const build of builds) {
-      const sheet = $('.ins-body', build).cloneNode(true);
+      const sheet = /** @type {HTMLElement} */ (need('.ins-body', build).cloneNode(true));
       sheet.classList.remove('ins-swap');
       sheet.inert = true;
       sheet.setAttribute('aria-hidden', 'true');
@@ -243,7 +240,7 @@ for (const ins of $$('[data-ins]')) {
   if (focused >= 0) {
     const target = document.activeElement;
     requestAnimationFrame(() => {
-      if (target === document.activeElement) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (target === document.activeElement) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
   } else if (k >= 0 && !holdFocus) land();
   setTour(touring);

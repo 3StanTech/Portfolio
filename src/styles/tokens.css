@@ -1,10 +1,8 @@
 /* G4 design tokens (glass overhaul). Dark only: the light theme and its toggle are gone.
-   Fonts are self-hosted through Fontsource (all OFL): Geist and Geist Mono variable, and
-   DM Serif Display italic for the one accent word per heading. Every colour the site
-   uses is defined here; g4.css, fx.css, material.css and the galaxy canvas read these. */
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
-@import '@fontsource/dm-serif-display/latin-400-italic.css';
+   Fonts (fonts.css): Geist variable, Geist Mono 500 for labels, and DM Serif Display italic
+   for the one accent word per heading. Every colour the site uses is defined here; g4.css,
+   fx.css, material.css and the galaxy canvas read these. */
+@import './fonts.css';
 
 :root {
   color-scheme: dark;
@@ -56,10 +54,10 @@
   --frost: 18 22 32;                    /* frosted glass (About tech panel), RGB channels */
 
   /* ---- Type, layout ---- */
-  --f-display: 'Geist Variable', 'Geist', system-ui, sans-serif;
+  --f-display: 'Geist Variable', 'Geist Fallback', system-ui, sans-serif;
   --f-body: var(--f-display);
-  --f-label: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
-  --f-accent: 'DM Serif Display', Georgia, serif;
+  --f-label: 'Geist Mono', ui-monospace, monospace;
+  --f-accent: 'DM Serif Display', 'DM Serif Fallback', Georgia, serif;
   --maxw: 1200px;
   --gutter: 24px;
   --rail-pad: max(var(--gutter), (100vw - var(--maxw)) / 2);
