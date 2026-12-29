@@ -1,7 +1,6 @@
 ---
-import { getCollection } from 'astro:content';
 import { getImage, Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import CTA from '../components/CTA.astro';
 import Closer from '../components/Closer.astro';
@@ -67,7 +66,7 @@ const steps = [
   { name: 'Launch', text: 'A polished first version goes live, then I refine it based on how your real visitors see and use it.' },
 ];
 ---
-<Base jsonLd={jsonLd}>
+<Base jsonLd={jsonLd} accentHeading>
   <section class="hero" data-horizon="in" aria-labelledby="hero-title">
     <div class="container hero-inner" data-words-box>
       <p class="mono kicker" style="--fx-d: 0ms">Philippines · full-stack developer</p>
@@ -90,10 +89,10 @@ const steps = [
       </div>
     </div>
     <ul class="rail" id="rail" role="list" data-rail>
-      {allWork.map((project, i) => (
+      {allWork.map((project) => (
         <li>
           <a class="tile glass" data-kind="dark" data-tier="regular" href={`/projects/#${project.data.slug}`}>
-            <Image src={project.data.shots.desktop} alt="" widths={[344, 688]} sizes="324px" loading={i < 3 ? 'eager' : 'lazy'} />
+            <Image src={project.data.shots.desktop} alt="" widths={[344, 688]} sizes="324px" loading="lazy" fetchpriority="low" />
             <span class="cap"><strong>{project.data.title}</strong><span class="c">{project.data.clientType}</span></span>
           </a>
         </li>
@@ -125,7 +124,3 @@ const steps = [
 
   <Closer kicker="Ready when you are." note="No forms, no pressure. A plain email describing your business is enough. I reply within a day.">Tell me what you need for your online <span class="accent">presence.</span></Closer>
 </Base>
-
-<script>
-  import '../scripts/home.js';
-</script>

@@ -1,5 +1,4 @@
-/* G4: the glass system (glass overhaul, Phase 1). Ported from the approved mocks
- * (glass-overhaul-mocks/shared: site.css, dir-c.css, dir-d.css, dir-g4.css) with the
+/* G4: the glass system (glass overhaul, Phase 1). Ported from the approved mocks with the
  * review-only switches flattened to the chosen options: direction C "Pro Display",
  * navy at "Hint", Projects link in amber text, black-hole horizons, Spotlight
  * Inspector. Loads after global.css (element base rules). Colours come from tokens.css. */
@@ -99,7 +98,7 @@ a.glass, button.glass { color: var(--ink); }
 /* Scroll edge: content dims under the floating bar, so glass labels stay legible. */
 .edge-top { position: fixed; left: 0; right: 0; top: 0; z-index: 15; height: 128px; pointer-events: none; opacity: 0; transition: opacity 400ms var(--ease-out);
   background: linear-gradient(rgb(0 0 0 / .72) 0%, rgb(0 0 0 / .6) 45%, transparent);
-  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  -webkit-mask-image: linear-gradient(black 55%, transparent); mask-image: linear-gradient(black 55%, transparent); }
 body[data-scrolled='true'] .edge-top { opacity: 1; }
 
 /* ------------------------------ Shared type ------------------------------ */
@@ -136,7 +135,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .works-head h2 { margin: 0; font: 700 clamp(28px, 1rem + 1.4vw, 40px)/1 var(--f-display); letter-spacing: -.04em; }
 .works-head .paddles { margin-left: auto; }
 /* The Hiring panel sits left of the heading (visual order only; the heading stays first in the DOM). */
-.works-head .hire { order: -1; --radius: 18; display: inline-grid; grid-template-columns: 34px auto 16px; gap: 11px; align-items: center; padding: 8px 14px 8px 8px; text-decoration: none;
+.works-head .hire { position: relative; order: -1; --radius: 18; display: inline-grid; grid-template-columns: 34px auto 16px; gap: 11px; align-items: center; padding: 8px 14px 8px 8px; text-decoration: none;
   --d-thin: .1; --d-dense: .26; transition: translate 420ms var(--spring); }
 .works-head .hire:hover { translate: 0 -2px; color: var(--ink); }
 .works-head .hire-ico { width: 34px; height: 34px; border-radius: 11px; corner-shape: superellipse(1.5); display: grid; place-items: center; background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--amber); }
@@ -154,9 +153,10 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .rail::-webkit-scrollbar { display: none; }
 .rail > li { scroll-snap-align: start; display: grid; margin: 0; }
 /* With home.js the row is endless (copied tiles either side) and snaps to the centre, so the
-   full builds sit in the middle with equal slivers of their neighbours. Without it the
-   tiles stay a plain strip from the first one, with no paddles or tour button (below). */
-.works.is-ready .rail > li { scroll-snap-align: center; }
+   full builds sit in the middle with equal slivers of their neighbours. The copies themselves
+   switch the snapping, before the row is first placed. Without the script the tiles stay a plain
+   strip from the first one, with no paddles or tour button (below). */
+.rail:has(> [data-rail-copy]) > li { scroll-snap-align: center; }
 /* The row's edges: a tile dims and settles back while it crosses either edge (scroll-linked),
    over a wide eased fade (no straight-line start) that softens where the screen cuts it.
    The fade is a mask on the row itself, so nothing is painted over the galaxy. */
@@ -180,7 +180,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
     }
   }
 }
-.tile { --radius: 30; display: grid; grid-template-rows: auto 1fr; padding: 10px; text-decoration: none; transition: translate 560ms var(--spring); }
+.tile { position: relative; --radius: 30; display: grid; grid-template-rows: auto 1fr; padding: 10px; text-decoration: none; transition: translate 560ms var(--spring); }
 .tile:hover { translate: 0 -6px; color: var(--ink); }
 .tile img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 20px; corner-shape: superellipse(1.5); }
 .tile .cap { display: grid; gap: 6px; align-content: start; padding: 16px 10px 8px; }
@@ -438,7 +438,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 /* Below the safe overlay width the sheet follows its capture. The index keeps its
    two-column layout until 960px; only that middle range reserves the tallest sheet. */
 @media (max-width: 1079px) {
-  .ins-body { position: static; width: auto; margin-top: 12px; }
+  .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }
 }
 @media (min-width: 961px) and (max-width: 1079px) {
   .ins.is-ready .ins-body { min-height: var(--ins-sheet-min-height, 0px); align-content: start; }
@@ -504,6 +504,10 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
   background: none; color: var(--ink-soft); font: 400 22px/1 var(--f-body); cursor: pointer; }
 .rv-tog::before { content: '+'; transition: rotate 320ms var(--fx-expo); }
 .rv.is-open .rv-tog::before { rotate: 45deg; }
+/* Where the "+" shows, the tier's label row leaves room for it. */
+@media (hover: none) {
+  .svc-labels { padding-right: 36px; }
+}
 @media (hover: hover) {
   .rv-tog:not(:focus-visible) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .svc-tier .rv-tog { display: none; }
@@ -564,7 +568,7 @@ html:not(.rv-ready) .rv-tog { display: none; }
 }
 
 /* Text on the sheet over bright captures: the light amber tag, the lighter amber link and a
-   brighter inactive tab keep 4.5:1 (measured over all nine captures, Phase 1). */
+   brighter inactive tab keep 4.5:1 (measured over every capture). */
 .ins-body .ins-tabs [role='tab'] { color: rgb(255 255 255 / .8); }
 .ins-body .ins-tabs [role='tab'][aria-selected='true'] { color: var(--ink); }
 
@@ -575,7 +579,7 @@ html:not(.rv-ready) .rv-tog { display: none; }
 .ins-overview .blurb { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .ins-overview .summary { margin: 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.55; }
 .ins:not(.is-ready) .ins-tabs { display: none; }
-.ins:not(.is-ready) .ins-body { position: static; width: auto; margin-top: 12px; }
+.ins:not(.is-ready) .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }
 .ins:not(.is-ready) .ins-actions .details { display: none; }
 dialog.pm .pm-blurb { color: var(--ink); font-weight: 600; }
 
@@ -594,4 +598,4 @@ div.ins-cover { cursor: default; }
 }
 .pop { width: min(300px, 100vw - 24px); right: clamp(calc(50% - 50vw + 12px), 0px, calc(50% - min(150px, 50vw - 12px)));
   max-height: calc(100dvh - 88px); overflow-y: auto; }
-.ins-build:has(.ins-cover[aria-pressed='true']) .ins-body { position: static; width: auto; margin-top: 12px; }
+.ins-build:has(.ins-cover[aria-pressed='true']) .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }

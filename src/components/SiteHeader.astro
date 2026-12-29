@@ -43,7 +43,7 @@ const links = [
     <div class="contact">
       <button class="cta-more glass" data-kind="dark" data-tier="clear" data-pill type="button" aria-expanded="false" aria-controls="contact-menu"><span class="spark" aria-hidden="true"></span><span class="lbl">check me out</span></button>
       <div class="pop glass" id="contact-menu" data-glass="smoke" data-kind="dark" data-tier="regular" data-adapt="menu" role="group" aria-label="Contact">
-        <a href={mailto()}><svg class="icon" aria-hidden="true"><use href="#i-mail" /></svg><span class="two">Email me<small>{contact.email}</small></span></a>
+        <a href={mailto()}><svg class="icon" aria-hidden="true"><use href="#i-mail" /></svg><span class="two">Email me <small>{contact.email}</small></span></a>
         <button type="button" data-copy><svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg><span>Copy email address</span></button>
         <a href={contact.phoneHref}><svg class="icon" aria-hidden="true"><use href="#i-phone" /></svg>Call · {contact.phoneDisplay}</a>
         <a href={resumeHref} target="_blank" rel="noopener" aria-label="View Résumé (PDF, opens in new tab)"><svg class="icon" aria-hidden="true"><use href="#i-doc" /></svg>View Résumé</a>

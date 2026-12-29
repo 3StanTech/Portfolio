@@ -15,10 +15,16 @@ export const easeInCubic = (k) => k ** 3;
 export const easeInOutCubic = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 
 // A colour token read from tokens.css. RGB-channel tokens ("194 65 12") become "194,65,12"
-// for rgba() strings; a plain colour comes back as written.
-const css = () => getComputedStyle(document.documentElement);
-export const rgb = (name, fallback) => (css().getPropertyValue(name).trim() || fallback).split(/[\s,]+/).join(',');
-export const color = (name, fallback) => css().getPropertyValue(name).trim() || fallback;
+// for rgba() strings; a plain colour comes back as written. A name tokens.css does not define
+// is an error, never a silent second copy of the colour here.
+/** @param {string} name */
+export const color = (name) => {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!value) throw new Error(`No ${name} in tokens.css`);
+  return value;
+};
+/** @param {string} name */
+export const rgb = (name) => color(name).split(/[\s,]+/).join(',');
 
 // The horizon curve. 1024px and wider keep the original arc: Rx = 0.95w, Ry = max(720, 1.05h).
 // Narrower screens copy that arc's shape (its height-to-width ratio at 1440x900) instead of a
@@ -31,6 +37,15 @@ export const sagAt = (x, w, { Rx, Ry }) => { const dx = (x - w / 2) / Rx; return
 export const slopeAt = (x, w, { Rx, Ry }) => { const dx = (x - w / 2) / Rx, s = Math.sqrt(Math.max(1e-4, 1 - dx * dx)); return (Ry / Rx) * dx / s; };
 
 // Reduced motion or Save-Data: no transition, no shooting stars, a still sky and interior.
+// The head script in Base.astro marks Save-Data before first paint.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const saveData = navigator.connection?.saveData === true || document.documentElement.classList.contains('save-data');
+const saveData = document.documentElement.classList.contains('save-data');
 export const still = () => reduce.matches || saveData;
+
+// A canvas's 2D context. It is only ever missing for a canvas already used in another mode.
+/** @param {HTMLCanvasElement} cv @param {CanvasRenderingContext2DSettings} [settings] */
+export function context(cv, settings) {
+  const ctx = cv.getContext('2d', settings);
+  if (!ctx) throw new Error('This canvas has no 2D context');
+  return ctx;
+}

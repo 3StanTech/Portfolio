@@ -9,5 +9,8 @@ const site = process.env.SITE_URL
 export default defineConfig({
   site,
   output: 'static',
+  // The styles travel inside each page, so nothing but the HTML stands between a visitor and
+  // the first paint (one round trip less on every page; the load-time budget depends on it).
+  build: { inlineStylesheets: 'always' },
   integrations: [sitemap()]
 });

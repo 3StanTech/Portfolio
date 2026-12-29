@@ -7,7 +7,7 @@
 // Under reduced motion or Save-Data the stars hold still (no drift, twinkle, parallax, cursor
 // effects or shooting stars); the frame is redrawn on scroll so the smear follows the rim.
 // Paused while the tab is hidden; devicePixelRatio capped at 2. Colours come from tokens.css.
-import { mulberry, approach, smooth, rgb, color, still } from './space.js';
+import { mulberry, approach, smooth, rgb, color, still, context } from './space.js';
 
 const O = { density: 0.00048, drift: 0.012, parallax: 0.34, starBoost: 1, twinkle: 1.25, twinkleRate: 2.2, glints: 0.12, base: 0.27, sparse: 0.54, radius: 300, tilt: 1, pull: -1 };
 const METEOR_GAP = [6, 14]; // seconds between shooting stars
@@ -16,13 +16,13 @@ const BEND_REACH = 120;     // px outside the rim where stars smear toward it
 // `hole` is hole.js's query API, or null on a page without a horizon (the 404 page).
 export function starfield(canvas, hole) {
   const o = O;
-  const ctx = canvas.getContext('2d');
+  const ctx = context(canvas);
   let w = 0, h = 0, fieldH = 0, dpr = 1, stars = [], raf = 0, last = performance.now(), t = 0;
   let pal = {};
   const readPalette = () => {
-    pal = { white: color('--star', '#fff'), cool: color('--star-cool', '#9DBBE6'), warm: color('--star-warm', '#E7A35A'),
-      smear: { white: rgb('--smear', '255 250 240'), cool: rgb('--steel-light-rgb', '157 187 230'), warm: rgb('--star-warm-rgb', '231 163 90') },
-      meteor: rgb('--meteor', '255 250 242'), meteorWarm: rgb('--rim-4', '255 214 160'), head: rgb('--meteor-head', '255 252 246'), headEdge: rgb('--glare', '255 240 222') };
+    pal = { white: color('--star'), cool: color('--star-cool'), warm: color('--star-warm'),
+      smear: { white: rgb('--smear'), cool: rgb('--steel-light-rgb'), warm: rgb('--star-warm-rgb') },
+      meteor: rgb('--meteor'), meteorWarm: rgb('--rim-4'), head: rgb('--meteor-head'), headEdge: rgb('--glare') };
   };
 
   let builtW = -1;

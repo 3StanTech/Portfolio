@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored; the site checks its own calls, not this file.
 /*! Glasswork v1.1.0 (https://github.com/kubai087/glasswork), MIT License, see /licenses/glasswork.txt */
 /*
  * The rim lens of Lumno's liquid glass, as a standalone module.

@@ -3,25 +3,22 @@
 // clipboard feedback, scroll reveal and the Project details dialogs. Ported from the
 // approved mock's engine (glass-overhaul-mocks/shared/site.js boot()) with the review
 // switches removed. Everything here degrades to plain, working HTML without it.
-import { liquidGlass } from '../vendor/glasswork/lens.js';
-import { starfield } from './galaxy.js';
-import { startHole } from './hole.js';
+import { $, $$, need, targetOf, inside } from './dom.js';
+import { context, still } from './space.js';
 import { startWarp } from './warp.js';
 
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const root = document.documentElement, body = document.body;
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const saveData = root.classList.contains('save-data');
+const body = document.body;
 const EMAIL = body.dataset.email || '';
 
 // ---------- Rim lens ----------
 // Each lens builds its refraction map in a pixel loop, so building them all at once is a
-// long task. Glass is queued as it comes on screen and one lens is mounted per idle slot.
+// long task. Glass is queued as it comes on screen and one lens is mounted per idle slot; the
+// lens code itself is fetched with the first one, so it never competes with the page's load.
 const lenses = new Map(), lensQueue = [], watched = new WeakSet();
 const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 60));
 let lensBusy = false;
-const lensStep = () => {
+const lensStep = async () => {
+  const { liquidGlass } = await import('../vendor/glasswork/lens.js');
   const el = lensQueue.shift();
   if (el && !lenses.has(el) && el.offsetWidth) {
     const small = el.offsetHeight < 60;
@@ -32,11 +29,12 @@ const lensStep = () => {
 };
 // Browsers without IntersectionObserver keep the CSS glass (no lens).
 const lensSeen = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { lensSeen.unobserve(e.target); lensQueue.push(e.target); }
+  for (const e of entries) if (e.isIntersecting) { lensSeen?.unobserve(e.target); lensQueue.push(e.target); }
   if (lensQueue.length && !lensBusy) { lensBusy = true; idle(lensStep, { timeout: 800 }); }
 }) : null;
 // Mounted in every browser (owner, 2026-11-16): where url() in backdrop-filter is not drawn the
 // glass renders exactly like the clear recipe, and a browser that adds it gets the refraction.
+/** @param {ParentNode} [scope] */
 export function mountLenses(scope = document) {
   if (!lensSeen) return;
   for (const el of $$('.glass', scope)) {
@@ -45,7 +43,7 @@ export function mountLenses(scope = document) {
   }
 }
 
-// ---------- Adaptive tint (after Glasswork's adapt.js) ----------
+// ---------- Adaptive tint (after Glasswork's own) ----------
 // 15 points behind a surface: over the night sky it stays clear; over a capture or
 // text it thickens so its own text keeps >= 4.5:1. Captures are read from their
 // pixels; text counts as busy.
@@ -59,7 +57,7 @@ function imgPixels(img) {
   if (!c) {
     const w = 48, h = Math.max(1, Math.round(48 * img.naturalHeight / img.naturalWidth));
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const x = cv.getContext('2d', { willReadFrequently: true });
+    const x = context(cv, { willReadFrequently: true });
     try { x.drawImage(img, 0, 0, w, h); c = { w, h, d: x.getImageData(0, 0, w, h).data }; } catch { c = { w: 1, h: 1, d: [128, 128, 128, 255] }; }
     imgCache.set(key, c);
   }
@@ -69,7 +67,7 @@ const edgeAlpha = (y) => (y < 58 ? .72 - .12 * (y / 58) : Math.max(0, .6 * (1 - 
 function lumAt(px, py, self) {
   for (const el of document.elementsFromPoint(px, py)) {
     if (el.closest('.hdr, dialog') || (self && self.contains(el))) continue;
-    if (el.tagName === 'IMG' && el.complete && el.naturalWidth) {
+    if (el instanceof HTMLImageElement && el.complete && el.naturalWidth) {
       if (+getComputedStyle(el).opacity < .3) continue;
       const r = el.getBoundingClientRect(), c = imgPixels(el);
       const u = Math.min(c.w - 1, Math.max(0, Math.floor((px - r.left) / r.width * c.w)));
@@ -126,13 +124,10 @@ export { adapt };
 // ---------- Galaxy, black hole and page transition ----------
 // The black hole (hole.js) is locked to the page at its [data-horizon] markers; the sky
 // (galaxy.js) asks it where the rims and open sky are; the transition (warp.js) arrives over
-// the live page. Reduced motion and Save-Data are handled inside each module.
-(() => {
-  const canvas = $('.sky');
-  const hole = startHole();
-  if (canvas) starfield(canvas, hole);
-  startWarp().arrive();
-})();
+// the live page. Reduced motion and Save-Data are handled inside each module. The sky is
+// decoration, so its code is fetched on its own and the controls below never wait for it.
+startWarp().arrive();
+import('./sky.js').then(({ startSky }) => startSky($('.sky')));
 
 // ---------- Island ----------
 const isl = $('.isl');
@@ -141,8 +136,8 @@ if (isl) {
   const faceSize = {};
   const measureFaces = () => {
     for (const f of $$('.face', isl)) {
-      const mode = f.className.match(/face-(\w+)/)[1];
-      const clone = f.cloneNode(true); Object.assign(clone.style, { position: 'absolute', visibility: 'hidden', width: 'max-content', inset: 'auto' });
+      const mode = f.className.replace(/.*face-(\w+).*/, '$1');
+      const clone = /** @type {HTMLElement} */ (f.cloneNode(true)); Object.assign(clone.style, { position: 'absolute', visibility: 'hidden', width: 'max-content', inset: 'auto' });
       isl.append(clone); faceSize[mode] = Math.ceil(clone.scrollWidth) + (mode === 'mini' ? 12 : 16); clone.remove();
     }
   };
@@ -162,7 +157,7 @@ if (isl) {
   let lastX = null, lastY = null, shifted = false;
   document.addEventListener('pointermove', (e) => {
     lastX = e.clientX; lastY = e.clientY;
-    if (shifted) { shifted = false; if (!isl.contains(e.target)) { islHover = false; islandMode(); } }
+    if (shifted) { shifted = false; if (!inside(isl, e.target)) { islHover = false; islandMode(); } }
   }, { capture: true, passive: true });
   isl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; shifted = false; islHover = true; islandMode(); });
   isl.addEventListener('pointerleave', (e) => {
@@ -171,7 +166,7 @@ if (isl) {
     islHover = false; islandMode();
   });
   isl.addEventListener('focusin', () => islandMode());
-  isl.addEventListener('focusout', (e) => { if (!isl.contains(e.relatedTarget)) { touchOpen = false; queueMicrotask(() => islandMode()); } });
+  isl.addEventListener('focusout', (e) => { if (!inside(isl, e.relatedTarget)) { touchOpen = false; queueMicrotask(() => islandMode()); } });
   // Capture the closed state before touch focus can expand the island. Only a completed
   // first tap is consumed; later taps and keyboard clicks navigate. The decision comes from
   // the recorded press and release, never the click's own pointer fields: iOS reports the
@@ -182,7 +177,7 @@ if (isl) {
   document.addEventListener('pointerdown', (e) => {
     touchActivation = null;
     if (e.pointerType !== 'touch') return;
-    if (isl.contains(e.target)) {
+    if (inside(isl, e.target)) {
       if (e.isPrimary) touchActivation = { id: e.pointerId, closed: isl.dataset.mode !== 'expanded', complete: false };
     } else if (touchOpen || islHover) { touchOpen = islHover = false; islandMode(); }
   }, true);
@@ -249,13 +244,13 @@ if (contactEl && more && pop) {
   contactEl.classList.add('is-ready');
   if (fallbackFocused) more.focus({ preventScroll: true });
   // Tab past the last item (or anywhere outside) closes it.
-  contactEl.addEventListener('focusout', (e) => { if (isOpen() && !contactEl.contains(e.relatedTarget)) setPop(false); });
-  document.addEventListener('click', (e) => { if (isOpen() && !contactEl.contains(e.target)) setPop(false); });
+  contactEl.addEventListener('focusout', (e) => { if (isOpen() && !inside(contactEl, e.relatedTarget)) setPop(false); });
+  document.addEventListener('click', (e) => { if (isOpen() && !inside(contactEl, e.target)) setPop(false); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && isOpen()) { setPop(false); more.focus(); }
     if (isOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && pop.contains(document.activeElement)) {
       e.preventDefault();
-      const list = items(), k = list.indexOf(document.activeElement);
+      const list = items(), k = list.findIndex((item) => item === document.activeElement);
       list[(k + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
     }
   });
@@ -292,7 +287,7 @@ function showFeedback(el, kind, text, ms, done) {
     node.data = (kind === 'mail' && /^\s/.test(f.text) ? ' ' : '') + text;
   }
   if (done) el.classList.add('fx-done');
-  f.timer = setTimeout(() => { resetFeedback(el); if (status) status.textContent = ''; }, ms);
+  f.timer = window.setTimeout(() => { resetFeedback(el); if (status) status.textContent = ''; }, ms);
   feedback.set(el, f);
 }
 function copiedMorph(el, kind) {
@@ -313,7 +308,7 @@ function copyFailed(el) {
   say(`Copy was blocked. The address is ${EMAIL}`);
 }
 document.addEventListener('click', (e) => {
-  const target = e.target instanceof Element ? e.target : null;
+  const target = targetOf(e);
   const copy = target?.closest('[data-copy]');
   const mail = target?.closest('a[href^="mailto:"]');
   const el = copy || mail;
@@ -325,7 +320,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- Scroll reveal (only under html.js; no-JS readers see everything) ----------
-if (!reduce && !saveData && 'IntersectionObserver' in window) {
+if (!still() && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add('is-visible'); io.unobserve(entry.target); }
   }, { threshold: .12 });
@@ -337,15 +332,14 @@ if (!reduce && !saveData && 'IntersectionObserver' in window) {
 // ---------- Project details dialogs ----------
 let lastTrigger = null;
 document.addEventListener('click', (e) => {
-  const trigger = e.target instanceof Element ? e.target.closest('[data-project-modal]') : null;
+  const trigger = /** @type {HTMLElement | null | undefined} */ (targetOf(e)?.closest('[data-project-modal]'));
   if (!trigger) return;
-  const dialog = document.getElementById(`pm-${trigger.dataset.projectModal}`);
-  if (!dialog) return;
+  const dialog = /** @type {HTMLDialogElement} */ (need(`#pm-${trigger.dataset.projectModal}`));
   lastTrigger = trigger;
   dialog.showModal();
   requestAnimationFrame(() => mountLenses(dialog));
 });
-for (const dialog of $$('dialog.pm')) {
+for (const dialog of /** @type {HTMLDialogElement[]} */ ($$('dialog.pm'))) {
   let backdropGesture = null;
   const outside = (e) => {
     const r = dialog.getBoundingClientRect();
@@ -397,11 +391,11 @@ for (const panel of $$('.rv')) {
   panel.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, { passive: true });
   panel.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch' || !hoverDevice.matches) return; st.hovered = true; render(); });
   panel.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch' || !st.hovered) return; st.hovered = false; render(); });
-  panel.addEventListener('focusin', (e) => { if (!st.focused && e.target.matches(':focus-visible')) { st.focused = true; render(); } });
-  panel.addEventListener('focusout', (e) => { if (st.focused && !panel.contains(e.relatedTarget)) { st.focused = false; render(); } });
+  panel.addEventListener('focusin', (e) => { if (!st.focused && targetOf(e)?.matches(':focus-visible')) { st.focused = true; render(); } });
+  panel.addEventListener('focusout', (e) => { if (st.focused && !inside(panel, e.relatedTarget)) { st.focused = false; render(); } });
   tog?.addEventListener('click', toggle);
   panel.addEventListener('click', (e) => {
-    if (hoverDevice.matches && lastPointer === 'touch' && !e.target.closest('a, button')) toggle();
+    if (hoverDevice.matches && lastPointer === 'touch' && !targetOf(e)?.closest('a, button')) toggle();
   });
 }
 // Reserve each folding panel's open height on hover devices so nothing below it moves (on
