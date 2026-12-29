@@ -45,8 +45,9 @@ const browser = spawn(
 const controller = new AbortController();
 const { signal } = controller;
 const deadline = setTimeout(() => controller.abort(new Error('Résumé generation timed out after 30s')), 30_000);
+/** @type {Promise<void>} */
 const exited = new Promise(resolve => {
-  browser.once('error', err => {
+  browser.once('error', (/** @type {NodeJS.ErrnoException} */ err) => {
     controller.abort(new Error(`Chrome failed at ${chrome}; set CHROME (${err.code || err.message})`));
     if (!browser.pid) resolve();
   });
@@ -55,6 +56,7 @@ const exited = new Promise(resolve => {
     resolve();
   });
 });
+/** @type {WebSocket | undefined} */
 let ws;
 const pending = new Map();
 const aborted = new Promise((_, reject) => {
@@ -84,18 +86,20 @@ async function pageSocketUrl() {
 async function run() {
   const url = await pageSocketUrl();
   signal.throwIfAborted();
-  ws = new WebSocket(url);
-  ws.onclose = () => controller.abort(new Error('DevTools socket closed prematurely'));
+  const socket = new WebSocket(url);
+  ws = socket;
+  socket.onclose = () => controller.abort(new Error('DevTools socket closed prematurely'));
   await new Promise((res, rej) => {
-    ws.onopen = res;
-    ws.onerror = () => rej(new Error('DevTools socket failed'));
+    socket.onopen = res;
+    socket.onerror = () => rej(new Error('DevTools socket failed'));
   });
 
   let id = 0;
   const requests = [];
-  let onLoad;
+  let onLoad = () => {};
+  /** @type {Promise<void>} */
   const loaded = new Promise((r) => (onLoad = r));
-  ws.onmessage = ({ data }) => {
+  socket.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.id && pending.has(msg.id)) {
       const { res, rej } = pending.get(msg.id);
@@ -112,7 +116,7 @@ async function run() {
       signal.throwIfAborted();
       const n = ++id;
       pending.set(n, { res, rej });
-      ws.send(JSON.stringify({ id: n, method, params }));
+      socket.send(JSON.stringify({ id: n, method, params }));
     });
 
   await send('Page.enable');
@@ -152,7 +156,7 @@ async function run() {
 try {
   await Promise.race([run(), aborted]);
 } catch (err) {
-  console.error(err.message);
+  console.error(err instanceof Error ? err.message : err);
   process.exitCode = 1;
 } finally {
   clearTimeout(deadline);

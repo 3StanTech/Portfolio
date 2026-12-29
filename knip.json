@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "project": ["src/**/*.{js,ts,astro}", "scripts/**/*.mjs", "tests/**/*.{js,ts,mjs}"],
+  "ignore": ["src/vendor/**"],
+  "ignoreDependencies": ["@fontsource.*"]
+}
