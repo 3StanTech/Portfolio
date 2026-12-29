@@ -36,11 +36,19 @@ export function curve(w, h) {
 export const sagAt = (x, w, { Rx, Ry }) => { const dx = (x - w / 2) / Rx; return Ry * (1 - Math.sqrt(Math.max(0, 1 - dx * dx))); };
 export const slopeAt = (x, w, { Rx, Ry }) => { const dx = (x - w / 2) / Rx, s = Math.sqrt(Math.max(1e-4, 1 - dx * dx)); return (Ry / Rx) * dx / s; };
 
-// Reduced motion or Save-Data: no transition, no shooting stars, a still sky and interior.
-// The head script in Base.astro marks Save-Data before first paint.
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const saveData = document.documentElement.classList.contains('save-data');
-export const still = () => reduce.matches || saveData;
+// Reduced motion or Save-Data: nothing moves by itself. A visitor can switch either on or off
+// mid-visit, so ask still() at the moment the answer matters and hear of a change through
+// onStill(). The styles follow html.save-data, which the head script in Base.astro keeps true.
+// One list to read and one to listen to: reading .matches after a change uses the change up, and
+// Chrome then sends no event from that list (the sky reads it on every frame).
+const calm = '(prefers-reduced-motion: reduce)', reduce = matchMedia(calm), reduceNews = matchMedia(calm);
+const metered = () => Boolean(navigator.connection?.saveData);
+export const still = () => reduce.matches || metered();
+/** @param {() => void} change Runs whenever either setting may have changed. */
+export function onStill(change) {
+  reduceNews.addEventListener('change', change);
+  navigator.connection?.addEventListener?.('change', change);
+}
 
 // A canvas's 2D context. It is only ever missing for a canvas already used in another mode.
 /** @param {HTMLCanvasElement} cv @param {CanvasRenderingContext2DSettings} [settings] */

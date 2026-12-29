@@ -36,8 +36,12 @@ for (const route of ['/', '/services/']) {
     await page.mouse.move(2, 2);
     await settle(page);
     expect((await panels(page)).some((p) => p.open || p.said)).toBe(false);
-    // Folded text is clipped, never removed: screen readers still read it.
-    expect(await page.locator('.rv :is(.dia, li > p)').evaluateAll((all) => all.every((el) => { const s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden'; }))).toBe(true);
+    // Folded text is clipped, never removed: the accessibility tree still holds every word of it.
+    for (const panel of await page.locator('.rv').all()) {
+      const read = (await panel.ariaSnapshot()).replace(/["\s]+/g, ' '), texts = await panel.locator('.dia li, .dia p, li > p').allTextContents();
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(read).toContain(text.replace(/["\s]+/g, ' ').trim());
+    }
   });
 
   test(`${route} opens a panel for keyboard focus and folds it after`, async ({ page }) => {
@@ -67,7 +71,12 @@ test.describe('by touch', () => {
         return [...el.querySelectorAll('h2, h3, .svc-tag, .badge')].filter((label) => { const text = document.createRange(); text.selectNodeContents(label); const r = label.matches('.badge') ? label.getBoundingClientRect() : text.getBoundingClientRect(); return r.right > x && r.left < x + 16 && r.bottom > y && r.top < y + 16; }).map((label) => label.textContent);
       }));
       expect(under, 'labels the "+" is drawn over').toEqual([]);
-      expect(await page.locator('.rv').evaluateAll((all) => all.map((el) => getComputedStyle(el).marginBottom))).toEqual((await panels(page)).map(() => '0px'));
+      // From each folded panel to the next, or to the end of their group: the usual spacing, no held space.
+      const gaps = await page.locator('.rv').evaluateAll((all) => all.map((el) => {
+        const group = /** @type {Element} */ (el.parentElement), next = el.nextElementSibling?.getBoundingClientRect(), box = group.getBoundingClientRect(), end = box.bottom - parseFloat(getComputedStyle(group).paddingBottom);
+        return Math.round((next?.height ? next.top : end) - el.getBoundingClientRect().bottom);
+      }));
+      expect(Math.max(...gaps), `space below the folded panels: ${gaps.join(', ')}`).toBeLessThanOrEqual(24);
       await plus.tap(); await settle(page);
       expect((await panels(page))[0]).toEqual({ open: true, said: true });
       expect(await top(page)).toBeGreaterThan(start);

@@ -164,7 +164,11 @@ try {
   ws?.close();
   const force = setTimeout(() => browser.kill('SIGKILL'), 2000);
   browser.kill();
-  await exited;
+  /** @type {NodeJS.Timeout | undefined} */
+  let limit;
+  const closed = await Promise.race([exited.then(() => true), new Promise(resolve => { limit = setTimeout(resolve, 5000, false); })]);
+  clearTimeout(limit);
   clearTimeout(force);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 2 });
+  if (closed) rmSync(profile, { recursive: true, force: true, maxRetries: 2 });
+  else { console.error(`Chrome did not close; its files stay in ${profile}`); process.exit(1); }
 }

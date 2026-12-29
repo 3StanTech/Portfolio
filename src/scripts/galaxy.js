@@ -7,7 +7,7 @@
 // Under reduced motion or Save-Data the stars hold still (no drift, twinkle, parallax, cursor
 // effects or shooting stars); the frame is redrawn on scroll so the smear follows the rim.
 // Paused while the tab is hidden; devicePixelRatio capped at 2. Colours come from tokens.css.
-import { mulberry, approach, smooth, rgb, color, still, context } from './space.js';
+import { mulberry, approach, smooth, rgb, color, still, onStill, context } from './space.js';
 
 const O = { density: 0.00048, drift: 0.012, parallax: 0.34, starBoost: 1, twinkle: 1.25, twinkleRate: 2.2, glints: 0.12, base: 0.27, sparse: 0.54, radius: 300, tilt: 1, pull: -1 };
 const METEOR_GAP = [6, 14]; // seconds between shooting stars
@@ -215,6 +215,6 @@ export function starfield(canvas, hole) {
   addEventListener('resize', () => { size(); schedule(); });
   // Still mode redraws on scroll so the smear follows the rim; the moving sky loops itself.
   addEventListener('scroll', () => { if (still()) schedule(); }, { passive: true });
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { last = performance.now(); schedule(); });
+  onStill(() => { last = performance.now(); schedule(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else { last = performance.now(); schedule(); } });
 }

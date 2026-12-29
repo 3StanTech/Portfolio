@@ -4,17 +4,29 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'node-html-parser';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 /** @type {Map<string, string>} */
 const links = new Map();
-for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html'))) {
-  for (const [, url] of readFileSync(join(dist, file), 'utf8').matchAll(/<a\s[^>]*href="(https:[^"]+)"/g)) links.set(url.replaceAll('&amp;', '&'), file);
+/** @type {string[]} */
+const problems = [];
+const pages = readdirSync(dist, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html'));
+for (const file of pages) {
+  const dom = parse(readFileSync(join(dist, file), 'utf8'));
+  const home = dom.querySelector('link[rel=canonical]')?.getAttribute('href') ?? 'https://this-site.invalid/';
+  for (const a of dom.querySelectorAll('a[href]')) {
+    const to = new URL((a.getAttribute('href') ?? '').trim(), home);
+    if (/^https?:$/.test(to.protocol) && to.origin !== new URL(home).origin) links.set(to.href, file);
+  }
+  // The site's own address, as search engines and share previews read it.
+  if (file !== 'index.html') continue;
+  for (const [what, name] of [['link[rel=canonical]', 'href'], ['meta[property="og:image"]', 'content']]) {
+    const url = dom.querySelector(what)?.getAttribute(name);
+    if (url) links.set(url, file); else problems.push(`the home page has no ${what}`);
+  }
 }
-
-// The site's own address, as search engines and share previews read it.
-const home = readFileSync(join(dist, 'index.html'), 'utf8');
-for (const [, url] of home.matchAll(/(?:rel="canonical" href|property="og:image" content)="([^"]+)"/g)) links.set(url, 'index.html');
+if (links.size < 3) problems.push(`found only ${links.size} addresses in ${pages.length} pages: is dist/ a full build?`);
 
 /** Null when the address answers. Some sites turn robots away (401, 403, 429): they are up.
  *  @param {string} url */
@@ -24,7 +36,8 @@ async function trouble(url) {
     if (attempt) await new Promise((done) => setTimeout(done, 5000));
     try {
       const { status } = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20_000), headers: { 'user-agent': 'Mozilla/5.0 (link check)' } });
-      if (status < 400 || [400, 401, 403, 429].includes(status)) return null;
+      // Facebook answers 400 to a robot, for a page that exists.
+      if (status < 400 || [401, 403, 429].includes(status) || (status === 400 && new URL(url).hostname === 'www.facebook.com')) return null;
       last = `answers ${status}`;
     } catch (error) {
       last = error instanceof Error ? `does not answer (${error.cause instanceof Error ? error.cause.message : error.message})` : 'does not answer';
@@ -33,7 +46,9 @@ async function trouble(url) {
   return last;
 }
 const results = await Promise.all([...links].map(async ([url, file]) => ({ url, file, what: await trouble(url) })));
-const broken = results.filter((r) => r.what);
-for (const { url, file, what } of broken) console.error(`✗ ${url} ${what} (linked from ${file})`);
-if (broken.length) process.exit(1);
+for (const { url, file, what } of results) if (what) problems.push(`${url} ${what} (linked from ${file})`);
+if (problems.length) {
+  console.error(problems.map((p) => `✗ ${p}`).join('\n'));
+  process.exit(1);
+}
 console.log(`All ${results.length} outside links answer.`);

@@ -76,14 +76,20 @@ const { resumeHref } = contact;
     <script is:inline>
       // Mark JS as available before first paint (scroll reveal and the headline motion
       // run only under html.js, so no-JS visitors get everything visible), and mark
-      // Save-Data so every effect stays off for metered visitors.
+      // Save-Data, now and whenever it changes, so every effect stays off for metered visitors.
       // html.js-wait holds the Projects Inspector in its finished layout while its script is on
       // the way, so the page does not jump. If the script has not come after 3 s the stacked
       // fallback shows (g4.css), and a link to one build finds it there.
       (function () {
         const root = document.documentElement;
         root.classList.add('js', 'js-wait');
-        if (navigator.connection && navigator.connection.saveData) root.classList.add('save-data');
+        const line = navigator.connection;
+        const meter = function () {
+          root.classList.toggle('save-data', !!(line && line.saveData));
+          if (line && line.saveData) root.classList.remove('bh-cover'); // its own way out is an animation
+        };
+        meter();
+        if (line && line.addEventListener) line.addEventListener('change', meter);
         setTimeout(function () {
           root.classList.remove('js-wait');
           const build = document.querySelector('.ins:not(.is-ready)') && document.getElementById(location.hash.slice(1));
@@ -130,7 +136,7 @@ const { resumeHref } = contact;
       window.rvReserve = function () {
         const root = document.documentElement, panels = Array.prototype.slice.call(document.querySelectorAll('.rv'));
         if (!panels.length) return;
-        const touch = matchMedia('(hover: none)').matches;
+        const touch = matchMedia('(hover: none)');
         const groups = [];
         panels.forEach(function (el) { const g = el.parentElement.closest('.bento, .svc-tiers') || el.parentElement; if (groups.indexOf(g) < 0) groups.push(g); });
         root.classList.add('rv-still');
@@ -138,7 +144,7 @@ const { resumeHref } = contact;
         panels.forEach(function (el) { el.style.removeProperty('--rv-gap'); });
         // The open layout is read only where it is reserved (not on touch).
         let open = [], hold = [];
-        if (!touch) {
+        if (!touch.matches) {
           root.classList.add('rv-probe');
           open = panels.map(function (el) { return el.getBoundingClientRect().height; }); hold = groups.map(function (g) { return g.getBoundingClientRect().height; });
           root.classList.remove('rv-probe');
@@ -148,7 +154,7 @@ const { resumeHref } = contact;
         // synchronous read), so a panel open during a rerun still gets its gap for when it folds.
         const wasOpen = panels.map(function (el) { const o = el.classList.contains('is-open'); el.classList.remove('is-open'); return o; });
         const folded = panels.map(function (el) { return el.getBoundingClientRect().height; });
-        if (!touch) panels.forEach(function (el, i) { el.style.setProperty('--rv-gap', Math.max(0, open[i] - folded[i]) + 'px'); });
+        if (!touch.matches) panels.forEach(function (el, i) { el.style.setProperty('--rv-gap', Math.max(0, open[i] - folded[i]) + 'px'); });
         groups.forEach(function (g) {
           if (!g.matches('.svc-tiers')) return;
           let max = 0;
@@ -156,7 +162,7 @@ const { resumeHref } = contact;
           g.style.setProperty('--tier-fold', max + 'px');
         });
         panels.forEach(function (el, i) { if (wasOpen[i]) el.classList.add('is-open'); });
-        if (!touch) groups.forEach(function (g, i) { g.style.minHeight = hold[i] + 'px'; });
+        if (!touch.matches) groups.forEach(function (g, i) { g.style.minHeight = hold[i] + 'px'; });
         panels[0].getBoundingClientRect();
         requestAnimationFrame(function () { root.classList.remove('rv-still'); });
       };

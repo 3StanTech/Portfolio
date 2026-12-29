@@ -3,7 +3,7 @@
 // Each check pushes plain sentences to `problems`; any problem fails the run.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parse as parseHtml } from 'node-html-parser';
@@ -42,6 +42,28 @@ const size = (/** @type {string} */ url) => {
   const body = readFileSync(join(root, 'dist', url));
   return /\.(js|css|svg|html)$/.test(url) ? gzipSync(body).length : body.length;
 };
+/** The width in CSS pixels a `sizes` attribute gives a picture on a 390 px phone. */
+const slot = (/** @type {string} */ sizes) => {
+  for (const part of sizes.split(/,(?![^(]*\))/)) {
+    const [, max, length] = part.trim().match(/^(?:\(max-width: (\d+)px\) )?(.+)$/) ?? [];
+    if (max && Number(max) < 390) continue;
+    const sum = length?.replace(/^calc\((.+)\)$/, '$1') ?? '', terms = sum.match(/(?:^|[+-] )[\d.]+(?:px|vw|rem)/g);
+    if (terms?.join(' ') !== sum) break;
+    return terms.reduce((sum, term) => { const n = parseFloat(term.replace(' ', '')); return sum + n * (term.endsWith('vw') ? 3.9 : term.endsWith('rem') ? 16 : 1); }, 0);
+  }
+  throw new Error(`sizes="${sizes}" is in a form this check cannot read`);
+};
+/** The file a phone with three screen pixels to one takes from an <img> or a <source>.
+ *  @param {import('node-html-parser').HTMLElement} el @param {string} sizes */
+const picked = (el, sizes) => {
+  const set = (el.getAttribute('srcset') ?? '').split(',').map((s) => s.trim().split(/\s+/)).filter(([src]) => src).map(([src, w]) => ({ src, w: parseInt(w) })).sort((a, b) => a.w - b.w);
+  if (sizes && set.some(({ w }) => !(w > 0))) throw new Error(`srcset="${el.getAttribute('srcset')}" is in a form this check cannot read`);
+  if (!set.length || !sizes) return set.at(-1)?.src ?? el.getAttribute('src') ?? '';
+  return (set.find(({ w }) => w >= slot(sizes) * 3) ?? set[set.length - 1]).src;
+};
+const allCss = files('src/styles').filter((f) => f.endsWith('.css')).map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+/** What is set in the serif: its font loads on any page that has one of these. */
+const serif = [...allCss.matchAll(/([^{}]+)\{[^{}]*var\(--f-accent\)/g)].map((m) => m[1].trim());
 const titles = new Map();
 for (const { file, url, html, dom } of pages) {
   const all = (/** @type {string} */ s) => dom.querySelectorAll(s);
@@ -58,18 +80,18 @@ for (const { file, url, html, dom } of pages) {
 
   // Links and files inside the site.
   for (const a of all('a[href]')) {
-    const href = a.getAttribute('href') ?? '', label = a.getAttribute('aria-label') ?? text(a), shown = text(a);
+    const href = (a.getAttribute('href') ?? '').trim(), to = new URL(href, `${origin}${url}`), label = a.getAttribute('aria-label') ?? text(a), shown = text(a);
     if (!label) fail(file, `link to ${href} has no name`);
     if (shown && !label.toLowerCase().includes(shown.toLowerCase())) fail(file, `link name "${label}" leaves out its visible text "${shown}"`);
     if (a.getAttribute('target') === '_blank') {
       if (!/opens in new tab\)$/.test(label)) fail(file, `link "${label}" opens a new tab without saying so`);
       if (!a.getAttribute('rel')?.includes('noopener')) fail(file, `link "${label}" needs rel="noopener"`);
     }
-    if (href.startsWith('mailto:') && !href.startsWith(`mailto:${contact.email}`)) fail(file, `${href} is not the contact address`);
-    if (href.startsWith('tel:') && href !== contact.phoneHref) fail(file, `${href} is not the contact number`);
-    if (/^http:/.test(href)) fail(file, `${href} is not https`);
-    if (/^(https:|mailto:|tel:)/.test(href)) continue;
-    const to = new URL(href, `${origin}${url}`), target = to.pathname;
+    if (to.protocol === 'mailto:' && (decodeURIComponent(to.pathname) !== contact.email || ['to', 'cc', 'bcc'].some((name) => to.searchParams.has(name)))) fail(file, `${href} is not the contact address`);
+    if (to.protocol === 'tel:' && href !== contact.phoneHref) fail(file, `${href} is not the contact number`);
+    if (!['https:', 'mailto:', 'tel:'].includes(to.protocol)) fail(file, `${href} is not https`);
+    if (to.origin !== origin) continue;
+    const target = to.pathname;
     if (!siteFiles.has(target.endsWith('/') ? `${target}index.html` : target)) fail(file, `${href} leads to no page (links end in a slash)`);
     else if (to.hash && !idsOf.get(target)?.has(decodeURIComponent(to.hash.slice(1)))) fail(file, `${href} points at no section`);
   }
@@ -83,7 +105,8 @@ for (const { file, url, html, dom } of pages) {
   titles.set(title, file);
   if (!/(^Tristan Dolfo \| | \| Tristan Dolfo$)/.test(title)) fail(file, `title "${title}" does not carry the site name`);
   if (all('h1').length !== 1) fail(file, `has ${all('h1').length} h1 headings`);
-  if (is404 !== (attr('meta[name=robots]', 'content') === 'noindex')) fail(file, 'only the 404 page is kept out of search');
+  const robots = all('meta').filter((m) => /^(robots|googlebot)$/i.test(m.getAttribute('name') ?? '')).flatMap((m) => (m.getAttribute('content') ?? '').toLowerCase().split(/[\s,]+/));
+  if (is404 !== robots.some((word) => word === 'noindex' || word === 'none')) fail(file, 'only the 404 page is kept out of search');
   if (!is404 && attr('link[rel=canonical]', 'href') !== `${origin}${url}`) fail(file, 'canonical is not its own URL');
   const card = new URL(attr('meta[property="og:image"]', 'content') ?? 'x:');
   const meta = card.origin === origin && siteFiles.has(card.pathname) ? await sharp(join(root, 'dist', card.pathname)).metadata() : null;
@@ -97,22 +120,37 @@ for (const { file, url, html, dom } of pages) {
   const preloads = all('link[rel=preload][as=font]').map((el) => el.getAttribute('href') ?? '');
   if (preloads.some((f) => f.includes('dm-serif')) !== Boolean(dom.querySelector('h1 .accent'))) fail(file, 'accentHeading must match whether the h1 has an accent word');
   const lazy = (/** @type {import('node-html-parser').HTMLElement} */ img) => img.getAttribute('loading') === 'lazy';
-  const eager = all('img').filter((img) => !lazy(img)).map((img) => {
-    const picture = img.parentNode?.rawTagName === 'picture' ? img.parentNode.querySelector('source') : null;
-    const set = ((picture ?? img).getAttribute('srcset') ?? '').split(',').map((s) => s.trim().split(' ')[0]).filter(Boolean);
-    return set.map((src) => ({ src, bytes: size(src) })).sort((a, b) => b.bytes - a.bytes)[0] ?? { src: img.getAttribute('src') ?? '', bytes: size(img.getAttribute('src') ?? '') };
+  // Once as a browser that reads AVIF gets the page, and once as one that does not.
+  const eager = (/** @type {boolean} */ avif) => all('img').filter((img) => !lazy(img)).map((img) => {
+    const sources = img.parentNode?.rawTagName === 'picture' ? img.parentNode.querySelectorAll('source').filter((s) => !/prefers-reduced-motion/.test(s.getAttribute('media') ?? '') && (avif || s.getAttribute('type') !== 'image/avif')) : [];
+    const from = sources[0] ?? img;
+    if (from.getAttribute('media')) throw new Error(`The weight check cannot tell when a phone takes media="${from.getAttribute('media')}"`);
+    return picked(from, from.getAttribute('sizes') ?? img.getAttribute('sizes') ?? '');
   });
-  const mono = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f));
-  const weight = gzipSync(html).length + [...new Set([...preloads, ...mono, ...scripts])].reduce((sum, f) => sum + size(f), 0)
-    + [...new Map(eager.map((e) => [e.src, e.bytes])).values()].reduce((sum, b) => sum + b, 0);
-  if (weight > PAGE_BUDGET) fail(file, `needs ${Math.round(weight / 1000)} KB to load; the budget is ${PAGE_BUDGET / 1000} KB`);
+  const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s))) || (/geist-latin-ext.*woff2$/.test(f) && /[^\s\x20-\x7e\u00b7\u00c9\u00e9\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/.test(text(dom.querySelector('body') ?? dom))));
+  for (const avif of [true, false]) {
+    const weight = gzipSync(html).length + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
+    if (process.env.WEIGHTS) console.log(file, avif ? 'avif' : 'no avif', weight);
+    if (weight > PAGE_BUDGET) fail(file, `needs ${Math.round(weight / 1000)} KB to load${avif ? '' : ' in a browser without AVIF'}; the budget is ${PAGE_BUDGET / 1000} KB`);
+  }
+
+  // A picture that moves has a still twin for visitors who ask for less motion.
+  for (const img of all('img')) {
+    const src = img.getAttribute('src') ?? '';
+    if (!/\.(gif|webp|avif|png)$/.test(src) || !siteFiles.has(src)) continue;
+    const { pages: frames = 1 } = await sharp(join(root, 'dist', src)).metadata();
+    if (frames < 2) continue;
+    const twin = img.parentNode?.querySelector('source[media="(prefers-reduced-motion: reduce)"]'), still = (twin?.getAttribute('srcset') ?? '').trim().split(/[\s,]+/)[0];
+    if (!siteFiles.has(still) || ((await sharp(join(root, 'dist', still)).metadata()).pages ?? 1) > 1) fail(file, `${src} moves and has no still version (coverStill)`);
+  }
 
   // Copy.
-  const copy = text(dom.querySelector('body') ?? dom);
+  const words = parseHtml(dom.querySelector('body')?.toString() ?? '', { blockTextElements: { script: false, style: false } }); // without what scripts hold
+  const copy = [text(words), ...['alt', 'aria-label', 'title', 'placeholder'].flatMap((name) => all(`[${name}]`).map((el) => el.getAttribute(name) ?? '')), title, ...all('meta[name=description], meta[property^="og:"], meta[name^="twitter:"]').map((el) => el.getAttribute('content') ?? '')].join('\n');
   if (copy.includes('\u2014')) fail(file, 'has an em dash in its copy');
   const jargon = copy.match(/\b(mobile|phone)-first\b/i);
   if (jargon) fail(file, `says "${jargon[0]}" in its copy`);
-  for (const [mail] of copy.matchAll(/[\w.+-]+@[\w-]+\.[a-z]+/g)) if (mail !== contact.email) fail(file, `shows ${mail}, not the contact address`);
+  for (const [mail] of copy.matchAll(/[\w.+-]+@[\w-]+(?:\.(?:[a-z]+|[A-Z]+))+/g)) if (mail !== contact.email) fail(file, `shows ${mail}, not the contact address`);
 }
 
 // ---------- Contact details have one source ----------
@@ -144,14 +182,18 @@ for (const name of new Set([...css.replace(/url\([^)]*\)|"[^"]*"|'[^']*'/g, '').
   if (!classes.has(name)) fail('styles', `.${name} matches no markup`);
 }
 
-// Text colours keep 4.5:1 on every dark surface they sit on (WCAG AA).
-const value = (/** @type {string} */ name) => css.match(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`))?.[1].trim() ?? '';
+// Text colours keep 4.5:1 on every dark surface they sit on (WCAG AA). Glass and pictures are
+// measured as drawn (tests/pages.spec.js).
+const tokenCss = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const value = (/** @type {string} */ name) => tokenCss.match(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`))?.[1].trim() ?? '';
 /** @param {string} colour @param {number[]} [under] @returns {number[]} */
 const channels = (colour, under = [0, 0, 0]) => {
-  const alias = colour.match(/^var\((--[\w-]+)\)$/), mix = colour.match(/^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, transparent\)$/), rgb = colour.match(/^rgb\((\d+) (\d+) (\d+)/);
+  const alias = colour.match(/^var\((--[\w-]+)\)$/), mix = colour.match(/^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, transparent\)$/), rgb = colour.match(/^rgb\((\d+) (\d+) (\d+)(?: \/ ([\d.]+)(%)?)?\)$/);
+  const over = (/** @type {number[]} */ top, /** @type {number} */ alpha) => top.map((c, i) => c * alpha + under[i] * (1 - alpha));
   if (alias) return channels(value(alias[1]), under);
-  if (mix) return channels(value(mix[1])).map((c, i) => c * Number(mix[2]) / 100 + under[i] * (1 - Number(mix[2]) / 100));
-  if (rgb) return rgb.slice(1).map(Number);
+  if (mix) return over(channels(value(mix[1]), under), Number(mix[2]) / 100);
+  if (rgb) return over(rgb.slice(1, 4).map(Number), Number(rgb[4] ?? 1) / (rgb[5] ? 100 : 1));
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour)) throw new Error(`The contrast check cannot read the colour "${colour}"`);
   return (colour.length === 4 ? [...colour.slice(1)].map((c) => c + c) : colour.slice(1).match(/../g) ?? []).map((c) => parseInt(c, 16));
 };
 const light = (/** @type {number[]} */ rgb) => { const [r, g, b] = rgb.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -167,12 +209,15 @@ for (const surface of ['--page', '--stage', '--sheet']) {
 // Anything new at the top of the repository is a decision: notes, one-off scripts, secrets and
 // local tool files have been committed here by accident before. Add a wanted one to this list.
 const TOP = ['.github', '.gitignore', 'DESIGN.md', 'PRODUCT.md', 'Tristan_Dolfo_Resume.pdf', 'astro.config.mjs', 'eslint.config.js', 'knip.json', 'netlify.toml', 'package-lock.json', 'package.json', 'playwright.config.js', 'public', 'resume', 'scripts', 'src', 'stylelint.config.js', 'tests', 'tsconfig.json', 'tsconfig.scripts.json', 'vercel.json'];
-const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', timeout: 10_000 }).split('\n').filter(Boolean);
 for (const top of new Set(tracked.map((f) => f.split('/')[0]))) if (!TOP.includes(top)) fail(top, 'is committed at the top of the repository but not expected there');
 for (const file of tracked) if (/(^|\/)(\.env(\..+)?|\.DS_Store|.*\.(pem|key))$/.test(file)) fail(file, 'must not be committed');
+for (const file of tracked) if (file.endsWith('.md') && !['DESIGN.md', 'PRODUCT.md'].includes(file) && !file.startsWith('src/content/')) fail(file, 'is a note; notes stay out of the repository');
 const everywhere = markup + css + files('src/content').map(read).join('\n') + read('scripts/gen-og-image.mjs') + read('scripts/gen-fonts.mjs') + read('public/site.webmanifest');
+const names = files('src/assets').map((f) => basename(f));
+for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) fail(`src/assets: ${name}`, 'is the name of two files, so one could go unused unseen');
 for (const file of files('src/assets')) if (!everywhere.includes(basename(file))) fail(file, 'is not used anywhere');
-for (const file of files('public').filter((f) => extname(f) !== '.svg')) if (!everywhere.includes(basename(file)) && !css.includes(basename(file)) && !vendor.includes(basename(file))) fail(file, 'is not used anywhere');
+for (const file of files('public')) if (!(everywhere + css + vendor).includes(file.slice('public/'.length))) fail(file, 'is not used anywhere');
 if (!readFileSync(join(root, 'Tristan_Dolfo_Resume.pdf')).equals(readFileSync(join(root, 'public/Tristan_Dolfo_Resume.pdf')))) fail('public/Tristan_Dolfo_Resume.pdf', 'differs from the copy at the root: run `npm run resume`');
 
 const page = css.match(/--page:\s*([^;]+);/)?.[1];
@@ -181,6 +226,8 @@ const long = (/** @type {string} */ hex) => hex.length === 4 ? `#${[...hex.slice
 for (const [where, value] of [['manifest background_color', manifest.background_color], ['manifest theme_color', manifest.theme_color], ['theme-color', built.match(/name="theme-color" content="([^"]+)"/)?.[1]]]) {
   if (long(value) !== long(page ?? '')) fail(where, `${value} is not the page colour ${page}`);
 }
+// The greeting in the browser's console cannot read a token, so it repeats two of them.
+for (const [colour] of inline.matchAll(/#[0-9a-f]{6}\b/gi)) if (!tokenCss.toLowerCase().includes(`${colour.toLowerCase()};`)) fail('src/layouts/Base.astro', `${colour} is no longer a colour in tokens.css`);
 for (const icon of manifest.icons) {
   const got = siteFiles.has(icon.src) ? await sharp(join(root, 'public', icon.src)).metadata() : null;
   if (`${got?.width}x${got?.height}` !== icon.sizes) fail('public/site.webmanifest', `${icon.src} is not a ${icon.sizes} image`);
@@ -188,18 +235,29 @@ for (const icon of manifest.icons) {
 
 // ---------- The two hosts serve the same site ----------
 const netlify = /** @type {any} */ (parseToml(read('netlify.toml'))), vercel = JSON.parse(read('vercel.json'));
-const byKey = (/** @type {[string, string][]} */ entries) => JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
-const headersOf = {
-  netlify: new Map(netlify.headers.map((/** @type {any} */ h) => [h.for.replace('*', ''), byKey(Object.entries(h.values))])),
-  vercel: new Map(vercel.headers.map((/** @type {any} */ h) => [h.source.replace('(.*)', ''), byKey(h.headers.map((/** @type {any} */ x) => [x.key, x.value]))])),
+/** Every header each host sends, path by path, a path or a name given twice included.
+ *  @param {[string, [string, string][]][]} rules */
+const sent = (rules) => rules.flatMap(([path, all]) => all.map(([name, value]) => `${path} ${name.toLowerCase()}: ${value}`)).sort().join('\n');
+const headers = {
+  netlify: sent(netlify.headers.map((/** @type {any} */ h) => [h.for, Object.entries(h.values)])),
+  vercel: sent(vercel.headers.map((/** @type {any} */ h) => [h.source.replace(/\(\.\*\)$/, '*'), h.headers.map((/** @type {any} */ x) => [x.key, x.value])])),
 };
-for (const path of new Set([...headersOf.netlify.keys(), ...headersOf.vercel.keys()])) if (headersOf.netlify.get(path) !== headersOf.vercel.get(path)) fail('vercel.json', `headers for ${path} differ from netlify.toml`);
+for (const [file, rules, known] of /** @type {[string, any[], string[]][]} */ ([['netlify.toml', netlify.headers, ['for', 'values']], ['vercel.json', vercel.headers, ['source', 'headers']]])) {
+  for (const rule of rules) for (const key of Object.keys(rule)) if (!known.includes(key)) fail(file, `a header rule has "${key}", which this check cannot compare`);
+}
+if (headers.netlify !== headers.vercel) fail('vercel.json', `sends other headers than netlify.toml:\n${headers.vercel}\nagainst\n${headers.netlify}`);
+// Every rule in order, since the first match wins. Netlify needs a rule for the 404 page, which must
+// be its last; Vercel serves 404.html by itself. Vercel adds the slash before it matches
+// (trailingSlash), so its sources end in one.
+if (vercel.trailingSlash !== true || vercel.cleanUrls !== true) fail('vercel.json', 'needs cleanUrls and trailingSlash, or its addresses differ from netlify.toml');
+const missing = netlify.redirects.at(-1);
+if (JSON.stringify(missing) !== JSON.stringify({ from: '/*', to: '/404.html', status: 404 })) fail('netlify.toml', 'its last redirect must send /* to /404.html with status 404, and nothing else');
 const moves = {
-  netlify: netlify.redirects.filter((/** @type {any} */ r) => r.status === 301).map((/** @type {any} */ r) => `${r.from}/ > ${r.to}`).sort(),
-  vercel: vercel.redirects.filter((/** @type {any} */ r) => r.permanent).map((/** @type {any} */ r) => `${r.source} > ${r.destination}`).sort(),
+  netlify: netlify.redirects.slice(0, -1).map((/** @type {any} */ { from, to, status = 301, ...more }) => `${from}/ > ${to} ${status}${Object.keys(more).length ? ` ${JSON.stringify(more)}` : ''}`),
+  vercel: vercel.redirects.map((/** @type {any} */ { source, destination, permanent, statusCode, ...more }) => `${source} > ${destination} ${statusCode ?? (permanent ? 301 : 302)}${Object.keys(more).length ? ` ${JSON.stringify(more)}` : ''}`),
 };
-// Vercel adds the slash before it matches (trailingSlash), so its sources end in one.
-if (JSON.stringify(moves.netlify) !== JSON.stringify(moves.vercel)) fail('vercel.json', `redirects differ from netlify.toml: ${moves.vercel.join(', ')} against ${moves.netlify.join(', ')}`);
+if (moves.netlify.join() !== moves.vercel.join()) fail('vercel.json', `redirects differ from netlify.toml: ${moves.vercel.join(', ')} against ${moves.netlify.join(', ')}`);
+for (const key of Object.keys(vercel)) if (!['buildCommand', 'outputDirectory', 'cleanUrls', 'trailingSlash', 'redirects', 'headers'].includes(key)) fail('vercel.json', `"${key}" has no counterpart checked against netlify.toml`);
 if (netlify.build.command !== vercel.buildCommand || netlify.build.publish !== vercel.outputDirectory) fail('vercel.json', 'builds differently from netlify.toml');
 
 if (problems.length) {

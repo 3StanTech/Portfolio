@@ -6,10 +6,14 @@ test.beforeEach(({ page }) => visited(page));
 
 /** The tiles that are fully inside the row, left to right, once it has stopped moving. */
 const full = async (/** @type {Page} */ page) => {
-  const read = () => page.locator('.rail').evaluate((rail) => [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((li) => /** @type {Element} */ (li.querySelector('strong')).textContent));
-  let last = '';
-  await expect.poll(async () => { const now = JSON.stringify(await read()), same = now === last; last = now; return same; }, { intervals: [250], timeout: 15_000 }).toBe(true);
-  return read();
+  const read = () => page.locator('.rail').evaluate((rail) => ({ at: rail.scrollLeft, names: [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((li) => li.querySelector('strong')?.textContent ?? '') }));
+  // Still for three looks in a row, with a tile resting in the centre.
+  let last = -1, calm = 0;
+  const resting = () => page.locator('.rail').evaluate((rail) => { const mid = rail.clientWidth / 2; return Math.min(...[...rail.children].map((li) => { const r = li.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid); })) < 3; });
+  await expect.poll(async () => { const { at } = await read(); calm = at === last && await resting() ? calm + 1 : 0; last = at; return calm; }, { intervals: [100], timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  const { names } = await read();
+  expect(names.length, 'whole tiles on the screen').toBeGreaterThan(0);
+  return names;
 };
 /** Everything the row holds once, in order. */
 const builds = (/** @type {Page} */ page) => page.locator('.rail > li:not([data-rail-copy]) strong').allTextContents();
@@ -20,7 +24,9 @@ for (const width of [390, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    expect((await full(page))[0]).toBe((await builds(page))[0]);
+    const names = await builds(page);
+    expect(names.length).toBeGreaterThan(3);
+    expect((await full(page))[0]).toBe(names[0]);
   });
 }
 
@@ -70,10 +76,14 @@ test('copied tiles stay out of Tab and screen readers but still open their build
   await full(page);
   // A real click on the copy that is on screen, beside the seam.
   await page.locator('.rail').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const spot = await page.locator('.rail [data-rail-copy] a').evaluateAll((links) => { const r = links.map((a) => a.getBoundingClientRect()).find((b) => b.left >= -b.width / 3 && b.right <= innerWidth + b.width / 3); return r && { x: Math.max(20, r.left + r.width / 2), y: r.top + r.height / 2 }; });
+  const spot = await page.locator('.rail [data-rail-copy] a').evaluateAll((links) => links.map((a) => ({ name: a.querySelector('strong')?.textContent ?? '', r: a.getBoundingClientRect() })).filter(({ r }) => r.left >= -r.width / 3 && r.right <= innerWidth + r.width / 3).map(({ name, r }) => ({ name, x: Math.max(20, r.left + r.width / 2), y: r.top + r.height / 2 }))[0]);
   expect(spot, 'a copied tile is on screen').toBeTruthy();
-  if (spot) await page.mouse.click(spot.x, spot.y);
-  await page.waitForURL(/\/projects\/#./);
+  // Where the original tile of that name leads, and that build on show under its own title.
+  const to = await page.locator('.rail > li:not([data-rail-copy]) a').filter({ hasText: spot.name }).getAttribute('href') ?? '';
+  await page.mouse.click(spot.x, spot.y);
+  await expect(page).toHaveURL(new RegExp(`${to.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  await expect(page.locator('.ins-build:visible')).toHaveAttribute('data-slug', to.split('#')[1]);
+  await expect(page.locator('.ins-build:visible .ins-title')).toHaveText(spot.name);
 });
 
 test.describe('the tour', { tag: '@chromium' }, () => {
@@ -156,8 +166,18 @@ test.describe('on a phone', () => {
 test('the process rail draws with the scroll and is fully drawn once motion is off', { tag: '@chromium' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const drawn = () => page.locator('.prail').evaluate((el) => getComputedStyle(el).getPropertyValue('--p').trim());
-  expect(Number(await drawn())).toBeLessThan(1);
+  /** How much of the line is drawn, as the browser has it on screen now: 0 to 1 for each stretch. */
+  const drawn = () => page.locator('.prail .pline').evaluateAll((all) => all.reduce((sum, el) => sum + Number(getComputedStyle(el, '::after').scale.split(' ')[0].replace('none', '1')), 0) / all.length);
+  const place = (/** @type {number} */ share) => page.locator('.prail').evaluate((el, s) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - s * innerHeight, behavior: 'instant' }), share);
+  await place(0.9);
+  await expect.poll(drawn, 'as it comes into view').toBeLessThan(0.05);
+  await place(0.6);
+  await expect.poll(drawn, 'half way').toBeGreaterThan(0.3);
+  expect(await drawn()).toBeLessThan(0.8);
+  await place(0.3);
+  await expect.poll(drawn, 'once it is up').toBeGreaterThan(0.99);
+  await place(0.9);
+  await expect.poll(drawn, 'and back').toBeLessThan(0.05);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect.poll(drawn).toBe('1');
+  await expect.poll(drawn, 'without motion').toBe(1);
 });

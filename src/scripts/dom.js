@@ -13,6 +13,13 @@ export const need = (s, el = document) => {
   return found;
 };
 
+/** The same for a part known by its id, which may hold characters a selector cannot ("2027-demo"). @param {string | null} id */
+export const byId = (id) => {
+  const found = document.getElementById(id ?? '');
+  if (!found) throw new Error(`Missing #${id}`);
+  return found;
+};
+
 /** The element an event started on, or null when it was not an element. @param {Event} e */
 export const targetOf = (e) => (e.target instanceof Element ? e.target : null);
 

@@ -1,5 +1,5 @@
 ---
-import { Picture } from 'astro:assets';
+import { getImage, Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import CTA from '../components/CTA.astro';
 import Closer from '../components/Closer.astro';
@@ -22,24 +22,29 @@ const values = [
   'Good design leaves room to grow.',
   'Learn, refine, repeat.',
 ];
+// AVIF, and for a browser without it a WebP small enough to load as fast.
+const widths = [280, 560, 780, 840], sizes = '(max-width: 860px) 260px, 280px';
+const portrait = await getImage({ src: profilePhoto, format: 'avif', widths, sizes });
 ---
 <Base title="About | Tristan Dolfo" description="About Tristan Dolfo, a full-stack developer building reliable websites and business systems for small teams worldwide." canonical="/about/" accentHeading>
   <section class="about-top">
     <div class="container about-mast">
       <div class="about-portrait glass" data-kind="dark" data-tier="clear" data-lens="none">
-        <Picture
-          src={profilePhoto}
-          formats={['avif']}
-          fallbackFormat="webp"
-          alt="Portrait of Tristan Dolfo, smiling, in a navy coat and grey scarf"
-          width={1122}
-          height={1402}
-          widths={[280, 560, 840]}
-          sizes="(max-width: 860px) 260px, 280px"
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-        />
+        <picture>
+          <source type="image/avif" srcset={portrait.srcSet.attribute} sizes={sizes} />
+          <Image
+            src={profilePhoto}
+            quality={72}
+            alt="Portrait of Tristan Dolfo, smiling, in a navy coat and grey scarf"
+            width={1122}
+            height={1402}
+            widths={widths}
+            sizes={sizes}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
       </div>
       <div class="about-intro" data-reveal>
         <p class="mono kicker">Metro Manila, Philippines</p>

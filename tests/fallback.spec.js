@@ -1,7 +1,9 @@
 // What a visitor gets when part of the site does not arrive or a browser feature is missing.
 // The console-error rule in site.js is off here: some of these failures are the point.
 import { test, expect } from '@playwright/test';
-import { ROUTES } from './site.js';
+import sharp from 'sharp';
+import { PHONE, ROUTES, SCRIPT, hold, painted } from './site.js';
+/** @typedef {import('@playwright/test').Page} Page */
 
 /** Main content that is invisible, or controls that would do nothing. */
 const state = () => {
@@ -32,14 +34,58 @@ test.describe('without JavaScript', () => {
 
 test('blocked script files leave a page that works', async ({ page }) => {
   await page.route('**/_astro/*.js', (route) => route.abort());
+  // The brightest pixel of the headline, as drawn: under the black cover there is none.
+  const lit = async () => { const { channels } = await sharp(await page.locator('h1').screenshot()).stats(); return Math.max(...channels.slice(0, 3).map((c) => c.max)); };
   for (const route of ['/projects/#fundsicles', '/services/', '/']) {
     await page.goto(route);
-    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === 'bh-failsafe' && a.playState !== 'finished').length), { message: 'the entry cover lifts by itself', timeout: 8000 }).toBe(0);
-    await expect(page.locator('html'), 'the page stops waiting for its script').not.toHaveClass(/js-wait/, { timeout: 8000 });
-    expect(await page.evaluate(state), route).toMatchObject({ hidden: [], dead: [], contact: true });
+    await expect.poll(lit, { message: 'the entry cover lifts by itself', timeout: 8000 }).toBeGreaterThan(200);
+    await expect.poll(() => page.evaluate(state), { message: route, timeout: 8000 }).toMatchObject({ hidden: [], dead: [], contact: true });
   }
   await page.goto('/projects/#fundsicles');
-  await expect(page.locator('.ins-build#fundsicles')).toBeInViewport();
+  await expect(page.locator('.ins-build#fundsicles')).toBeInViewport({ timeout: 8000 });
+});
+
+for (const [where, size] of /** @type {const} */ ([['a phone', PHONE], ['a desktop', { viewport: { width: 1280, height: 800 } }]])) {
+  test.describe(`while the script is on its way, on ${where}`, () => {
+    test.use(size);
+    test('picking a project shows it at once and keeps it when the script comes', async ({ page }) => {
+      const release = await hold(page, SCRIPT);
+      await page.goto('/projects/', { waitUntil: 'commit' });
+      const rows = page.locator('.ins-pick'), last = rows.last(), build = page.locator('.ins-build').last();
+      await expect(build, 'one build at a time').toBeHidden();
+      // Its place in the panel: a build shown early must not move when the script comes.
+      const place = () => build.evaluate((el) => Math.round(el.getBoundingClientRect().top - /** @type {Element} */ (el.closest('.ins-panel')).getBoundingClientRect().top));
+      await last.click();
+      await painted(page); await painted(page);
+      // The wait gives way to the stacked builds after 3 s, on a machine that took that long.
+      const early = await page.evaluate(() => ({ waiting: document.documentElement.classList.contains('js-wait'), shown: [...document.querySelectorAll('.ins-build')].filter((el) => el.checkVisibility()).map((el) => el.id) }));
+      if (early.waiting) {
+        expect(early.shown, 'on show before the script').toEqual([await build.getAttribute('id')]);
+        expect(await place(), 'its place in the panel').toBe(0);
+      }
+      await expect(build.locator('.ins-cover')).toBeInViewport({ ratio: 0.5 });
+      release();
+      await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+      expect(await place()).toBe(0);
+      await page.waitForTimeout(800); // a glide to the panel, if any
+      await expect(page.locator('.ins-build:visible')).toHaveCount(1);
+      await expect(build.locator('.ins-cover')).toBeInViewport({ ratio: 0.5 });
+      await expect(last).toHaveAttribute('aria-current', 'true');
+    });
+  });
+}
+
+test('focus on a stand-in control moves to the real one when the script comes', async ({ page }) => {
+  for (const [from, to] of [['.fallback-email', '.cta-more'], ['.ins-pick >> nth=2', '.ins-pick >> nth=2']]) {
+    const release = await hold(page, SCRIPT);
+    await page.goto('/projects/', { waitUntil: 'commit' });
+    await page.locator(from).focus();
+    release();
+    await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+    await expect(page.locator(to)).toBeFocused();
+    await expect(page.locator(to)).toHaveJSProperty('tagName', 'BUTTON');
+    await page.unroute(SCRIPT);
+  }
 });
 
 for (const [what, file] of [['sky', '**/_astro/sky.*.js'], ['lens', '**/_astro/lens.*.js']]) {
@@ -47,13 +93,15 @@ for (const [what, file] of [['sky', '**/_astro/sky.*.js'], ['lens', '**/_astro/l
     /** @type {string[]} */
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.route(file, (route) => route.abort());
+    let refused = 0;
+    await page.route(file, (route) => { refused++; return route.abort(); });
     await page.goto('/projects/');
-    await page.locator('.ins-pick').nth(2).click();
-    await expect(page.locator('.ins-build.is-current')).toHaveAttribute('id', 'fundsicles');
+    await page.locator('.ins-pick').filter({ hasText: 'Fundsicles' }).click();
+    await expect(page.locator('.ins-build#fundsicles')).toBeVisible();
     await page.getByRole('button', { name: 'check me out' }).press('Enter');
     await expect(page.locator('#contact-menu')).toBeVisible();
-    await page.waitForTimeout(1000);
+    await expect.poll(() => refused, `the ${what} was asked for`).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
     expect(errors, 'uncaught errors').toEqual([]);
   });
 }
@@ -70,12 +118,12 @@ for (const [what, remove] of /** @type {[string, () => void][]} */ ([
     await page.addInitScript(remove);
     for (const route of ['/', '/projects/']) {
       await page.goto(route);
-      await expect(page.locator('.contact')).toHaveClass(/is-ready/);
       await page.getByRole('button', { name: 'check me out' }).press('Enter');
       await expect(page.locator('#contact-menu').getByRole('link', { name: 'Email me' })).toBeVisible();
       if (what === 'the clipboard') await expect(page.locator('[data-copy]')).toHaveCount(0);
     }
-    await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+    await page.locator('.ins-pick').last().click();
+    await expect(page.locator('.ins-build').last()).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

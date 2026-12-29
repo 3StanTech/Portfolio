@@ -5,13 +5,12 @@
 // dialog is open (so its trigger stays visible to take focus back), while the Inspector is
 // off screen and while the tab is hidden (WCAG 2.2.2); reduced motion and Save-Data (each
 // step fetches a capture) start it paused.
-import { $, $$, need, targetOf, inside } from './dom.js';
+import { $, $$, byId, need, targetOf, inside } from './dom.js';
 import { adapt, adaptAll, mountLenses } from './site.js';
+import { still, onStill } from './space.js';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const saveData = document.documentElement.classList.contains('save-data');
 const stacked = matchMedia('(max-width: 960px)');
-const scrollBehavior = () => reduce.matches || saveData ? 'instant' : 'smooth';
+const scrollBehavior = () => still() ? 'instant' : 'smooth';
 
 for (const ins of $$('[data-ins]')) {
   const links = $$('.ins-pick', ins), builds = $$('.ins-build', ins), list = need('.ins-list', ins);
@@ -47,7 +46,7 @@ for (const ins of $$('[data-ins]')) {
     for (const t of $$('[role="tab"]', build)) {
       const on = t === tab;
       t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
-      need(`#${t.getAttribute('aria-controls')}`, build).hidden = !on;
+      byId(t.getAttribute('aria-controls')).hidden = !on;
     }
     if (focus) tab.focus();
     placeTab(build);
@@ -82,6 +81,11 @@ for (const ins of $$('[data-ins]')) {
     need('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt(need('.ins-body', build)), 60); });
   }
 
+  // The phone captures take part only once the page has loaded (or one is asked for): fetched
+  // earlier, the first one holds back the load event of a slow phone by a quarter of a second.
+  const loaded = () => ins.classList.add('is-loaded');
+  if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
+
   const select = (i, { focus = false, swap = true } = {}) => {
     i = (i + picks.length) % picks.length;
     if (i === cur) { if (focus) picks[i].focus({ preventScroll: true }); return; }
@@ -112,16 +116,17 @@ for (const ins of $$('[data-ins]')) {
       }
     });
     // Hover shows the project without stopping the tour: the Inspector's pointer hold keeps
-    // it still while the pointer is inside, and it resumes after the pointer leaves.
-    let hoverT;
-    b.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(hoverT);
-      hoverT = setTimeout(() => {
+    // it still while the pointer is inside, and it resumes after the pointer leaves. Only a
+    // pointer that moves counts: when the page lands on a build, rows slide under a resting one.
+    let hoverT = 0;
+    b.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || hoverT) return;
+      hoverT = window.setTimeout(() => {
+        hoverT = 0;
         if (!panel.contains(document.activeElement) && !dialogOpen()) select(i);
       }, 160);
     });
-    b.addEventListener('pointerleave', () => clearTimeout(hoverT));
+    b.addEventListener('pointerleave', () => { clearTimeout(hoverT); hoverT = 0; });
     b.addEventListener('keydown', (e) => {
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
@@ -133,7 +138,7 @@ for (const ins of $$('[data-ins]')) {
 
   // ---------- Tour ----------
   const tourBtn = need('.ins-tour', ins);
-  let touring = !reduce.matches && !saveData, holdPointer = false, holdFocus = ins.contains(document.activeElement), onScreen = true, timer = 0;
+  let touring = !still(), holdPointer = false, holdFocus = ins.contains(document.activeElement), onScreen = true, timer = 0;
   const dialogOpen = () => document.querySelector('dialog.pm[open]') !== null;
   const running = () => touring && !holdPointer && !holdFocus && !dialogOpen() && onScreen && document.visibilityState === 'visible';
   function restart() {
@@ -164,7 +169,7 @@ for (const ins of $$('[data-ins]')) {
   document.addEventListener('visibilitychange', restart);
   const dialogObserver = new MutationObserver(restart);
   for (const dialog of $$('dialog.pm')) dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-  reduce.addEventListener('change', () => { if (reduce.matches) setTour(false); });
+  onStill(() => { if (still()) setTour(false); });
 
   // ---------- Deep links: /projects/#<slug> selects that build and stops the tour ----------
   const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === location.hash);
@@ -242,7 +247,7 @@ for (const ins of $$('[data-ins]')) {
     requestAnimationFrame(() => {
       if (target === document.activeElement) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
-  } else if (k >= 0 && !holdFocus) land();
+  } else if (k >= 0 && (!holdFocus || picks[k] === document.activeElement)) land(); // also a row pressed before this script came
   setTour(touring);
   if (document.fonts) document.fonts.ready.then(() => { fontsReady = true; placeLens(); placeTab(builds[cur]); adaptAll(); queueMeasure(); });
   else queueMeasure();

@@ -41,7 +41,9 @@ const projects = defineCollection({
       outcome: z.string().optional(),
       coverAlt: z.string().optional(),
       cover: image(),
-      /** Live captures for the Projects Inspector; thumb falls back to cover. */
+      /** One frame of an animated cover, for visitors who ask for less motion or less data. */
+      coverStill: image().optional(),
+      /** Live captures for the Projects Inspector. No page uses thumb today. */
       shots: z.object({ desktop: image(), phone: image(), thumb: image().optional() })
     })
 });

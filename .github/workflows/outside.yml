@@ -1,6 +1,6 @@
 # Things that can break without a change here: the outside sites the portfolio links to, its own
 # address, and newly published advisories for the packages it is built with. Weekly, and on a pull
-# request that changes an address.
+# request that changes a file an address can sit in.
 name: Outside world
 
 on:
@@ -8,7 +8,7 @@ on:
     - cron: '0 1 * * 1' # Mondays, 9 AM in Manila
   workflow_dispatch:
   pull_request:
-    paths: [astro.config.mjs, src/content/**, src/data/**, .github/workflows/outside.yml]
+    paths: [astro.config.mjs, src/**, scripts/check-links.mjs, .github/workflows/outside.yml]
 
 permissions:
   contents: read
