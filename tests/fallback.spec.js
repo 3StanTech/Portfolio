@@ -43,12 +43,17 @@ test('blocked script files leave a page that works', async ({ page }) => {
 
 for (const [what, file] of [['sky', '**/_astro/sky.*.js'], ['lens', '**/_astro/lens.*.js']]) {
   test(`without the ${what} the controls still work`, async ({ page }) => {
+    /** @type {string[]} */
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.route(file, (route) => route.abort());
     await page.goto('/projects/');
     await page.locator('.ins-pick').nth(2).click();
     await expect(page.locator('.ins-build.is-current')).toHaveAttribute('id', 'fundsicles');
     await page.getByRole('button', { name: 'check me out' }).press('Enter');
     await expect(page.locator('#contact-menu')).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(errors, 'uncaught errors').toEqual([]);
   });
 }
 

@@ -18,11 +18,12 @@ const lenses = new Map(), lensQueue = [], watched = new WeakSet();
 const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 60));
 let lensBusy = false;
 const lensStep = async () => {
-  const { liquidGlass } = await import('../vendor/glasswork/lens.js');
+  const lens = await import('../vendor/glasswork/lens.js').catch(() => null);
+  if (!lens) return; // the glass keeps its plain look
   const el = lensQueue.shift();
   if (el && !lenses.has(el) && el.offsetWidth) {
     const small = el.offsetHeight < 60;
-    lenses.set(el, liquidGlass(el, small ? { rim: 16, edge: 1.1, power: 2.6, dispersion: .22, force: true } : { rim: 40, edge: 1.1, power: 2.6, dispersion: .15, force: true }));
+    lenses.set(el, lens.liquidGlass(el, small ? { rim: 16, edge: 1.1, power: 2.6, dispersion: .22, force: true } : { rim: 40, edge: 1.1, power: 2.6, dispersion: .15, force: true }));
   }
   if (lensQueue.length) idle(lensStep, { timeout: 800 });
   else lensBusy = false;
@@ -125,9 +126,10 @@ export { adapt };
 // The black hole (hole.js) is locked to the page at its [data-horizon] markers; the sky
 // (galaxy.js) asks it where the rims and open sky are; the transition (warp.js) arrives over
 // the live page. Reduced motion and Save-Data are handled inside each module. The sky is
-// decoration, so its code is fetched on its own and the controls below never wait for it.
+// decoration, so its code is fetched on its own and the controls below never wait for it; if it
+// does not arrive (a lost connection, or the visitor has already left) the page is plain black.
 startWarp().arrive();
-import('./sky.js').then(({ startSky }) => startSky($('.sky')));
+import('./sky.js').then(({ startSky }) => startSky($('.sky')), () => {});
 
 // ---------- Island ----------
 const isl = $('.isl');

@@ -580,9 +580,13 @@ html:not(.rv-ready) .rv-tog { display: none; }
 .ins.is-ready .ins-overview { display: none; }
 .ins-overview .blurb { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .ins-overview .summary { margin: 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.55; }
-.ins:not(.is-ready) .ins-tabs { display: none; }
-.ins:not(.is-ready) .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }
-.ins:not(.is-ready) .ins-actions .details { display: none; }
+html:not(.js-wait) .ins:not(.is-ready) .ins-tabs { display: none; }
+html:not(.js-wait) .ins:not(.is-ready) .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }
+html:not(.js-wait) .ins:not(.is-ready) .ins-actions .details { display: none; }
+/* While the script is on the way (html.js-wait, Base.astro): the finished layout, first build only,
+   with the controls that do nothing yet kept out of sight but in their place. */
+.js-wait .ins:not(.is-ready) :is(.ins-build + .ins-build, .ins-overview, .fallback-heading, .ins-tabpanel + .ins-tabpanel) { display: none; }
+.js-wait .ins:not(.is-ready) :is(.ins-tabs, .details) { visibility: hidden; }
 dialog.pm .pm-blurb { color: var(--ink); font-weight: 600; }
 
 /* Only expose controls with a working interaction. */

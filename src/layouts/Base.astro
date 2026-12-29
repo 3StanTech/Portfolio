@@ -77,8 +77,19 @@ const { resumeHref } = contact;
       // Mark JS as available before first paint (scroll reveal and the headline motion
       // run only under html.js, so no-JS visitors get everything visible), and mark
       // Save-Data so every effect stays off for metered visitors.
-      document.documentElement.classList.add('js');
-      if (navigator.connection && navigator.connection.saveData) document.documentElement.classList.add('save-data');
+      // html.js-wait holds the Projects Inspector in its finished layout while its script is on
+      // the way, so the page does not jump. If the script has not come after 3 s the stacked
+      // fallback shows (g4.css), and a link to one build finds it there.
+      (function () {
+        const root = document.documentElement;
+        root.classList.add('js', 'js-wait');
+        if (navigator.connection && navigator.connection.saveData) root.classList.add('save-data');
+        setTimeout(function () {
+          root.classList.remove('js-wait');
+          const build = document.querySelector('.ins:not(.is-ready)') && document.getElementById(location.hash.slice(1));
+          if (build) build.scrollIntoView();
+        }, 3000);
+      })();
     </script>
     <script is:inline>
       // The page transition's cover (warp.js): the first page of a visit, and a page reached by

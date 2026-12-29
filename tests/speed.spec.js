@@ -33,8 +33,9 @@ for (const route of ROUTES) {
 }
 
 test('nothing on a desktop screen jumps while a page loads', async ({ browser, baseURL }) => {
+  // A tall window, so more than the first screen counts.
   const shifts = await Promise.all(ROUTES.map(async (route) => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1400 }, baseURL }), page = await context.newPage();
     // The fonts arrive late, so the page is drawn in its fallback fonts first.
     await page.route('**/*.woff2', async (request) => { await new Promise((done) => setTimeout(done, 700)); await request.continue(); });
     await page.addInitScript(() => {
@@ -50,8 +51,7 @@ test('nothing on a desktop screen jumps while a page loads', async ({ browser, b
     return `${route} ${shift.toFixed(3)}`;
   }));
   console.log(shifts.join(', '));
-  // Projects lays its first sheet over the capture once scripts run, which counts as 0.04.
-  expect(shifts.filter((line) => Number(line.split(' ')[1]) > (line.startsWith('/projects/ ') ? 0.05 : 0.025)), 'layout shift by page').toEqual([]);
+  expect(shifts.filter((line) => Number(line.split(' ')[1]) > 0.025), 'layout shift by page').toEqual([]);
 });
 
 // The first page of a visit opens under a black cover (warp.js): loaded is not yet visible.

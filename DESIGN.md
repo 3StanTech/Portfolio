@@ -293,7 +293,7 @@ or assistive) never uses that record. The faces are measured at `max-content`
 width and the logo's link never shrinks, so every engine opens the island at full width with a
 32px logo.
 
-The contact panel stays within 12px viewport gutters and scrolls on short screens. Navigation stays expanded while focused. Before handlers load, show the links and a direct Email action. Each surface enables its own controls independently. Projects start stacked with static images, the Home strip stays scrollable and disclosures start open.
+The contact panel stays within 12px viewport gutters and scrolls on short screens. Navigation stays expanded while focused. Before handlers load, show the links and a direct Email action. Each surface enables its own controls independently. Projects hold their finished layout, first build only, for up to 3 s while the script loads, so the page does not jump; without the script every build is stacked with static images. The Home strip stays scrollable and disclosures start open.
 
 ### Page head (`.p-head`)
 Centred: `.mono.kicker`, `.h1`, `.lead`, top padding clamp(120px, 16vh, 156px) to clear the
