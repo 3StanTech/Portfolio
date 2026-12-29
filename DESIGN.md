@@ -11,7 +11,6 @@ colors:
   glass-tint: "#222A39"
   stage: "#0B0C10"
   sheet: "rgb(18 22 32 / .94)"
-  steel: "#4A6FA5"
   steel-light: "#9DBBE6"
   amber: "#D9822B"
   amber-soft: "#E9A25C"
@@ -48,7 +47,7 @@ typography:
     fontWeight: 400
     lineHeight: 1.65
   label:
-    fontFamily: "Geist Mono Variable, Geist Mono, ui-monospace, monospace"
+    fontFamily: "Geist Mono, ui-monospace, monospace"
     fontSize: "12.5px"
     fontWeight: 500
     letterSpacing: "0.07em"
@@ -166,8 +165,9 @@ approved mock round). It is **dark only**: there is no light theme, no theme tog
 
 **Key characteristics:**
 - Black page (`--page`) with a fixed galaxy canvas behind everything (`<canvas class="sky">`
-  in `Base.astro`, started by `src/scripts/site.js` with the renderer in `src/scripts/galaxy.js`):
-  stars on pure black, no nebula and no glow pools. A black hole (`src/scripts/hole.js`) lies
+  in `Base.astro`, drawn by `src/scripts/galaxy.js`; `src/scripts/site.js` fetches it with the
+  black hole as `src/scripts/sky.js` once the controls work): stars on pure black, no nebula and
+  no glow pools. A black hole (`src/scripts/hole.js`) lies
   between the hero's horizon and every closer's: its interior and soft rims live in the
   document, so they scroll with the content and never trail it; the interior's points fall
   toward the hole's middle, which is fixed in the page. Pages change through a
@@ -179,6 +179,7 @@ approved mock round). It is **dark only**: there is no light theme, no theme tog
 - Amber is the one warm colour: accent words, kicker diamonds, hover, focus. Steel blue is
   the cool hint: links, the process rail, the galaxy's cool stars.
 - Motion is a fixed, owner-approved set (section 6); reduced motion and Save-Data stop it.
+- Every page loads in under one second on a slow 4G phone (section 8).
 
 ## 2. Colors
 
@@ -214,13 +215,16 @@ fills, shadows, the black hole's interior darkening) may be written inline as
 
 ## 3. Typography
 
-- **Geist** (variable, self-hosted through Fontsource, OFL) for display and body.
+- **Geist** (variable, self-hosted, OFL) for display and body.
 - **Geist Mono** for labels: kickers, tags and fact labels (uppercase, tracked .06 to .07em), and
   the stack chips (mixed case, tracked .04em).
 - **DM Serif Display italic** (400) for the accent word only, in amber, with no underline.
   `line-height: 0` on `.accent` keeps its taller ascent from opening a gap between lines.
   The About page's quote is the one full serif line (in ink, not amber).
-- The two first-screen faces (Geist, DM Serif italic) are preloaded in `Base.astro`.
+- `src/styles/fonts.css` serves Geist and DM Serif italic from small files that hold only the
+  characters the copy uses (`npm run fonts`); any other character falls back to the full
+  Fontsource file. Geist is preloaded in `Base.astro`, DM Serif italic only on pages whose h1 has
+  an accent word (`accentHeading`).
 
 | Class | Size | Use |
 |---|---|---|
@@ -230,8 +234,7 @@ fills, shadows, the black hole's interior darkening) may be written inline as
 | `.lead` | 21px, ink-soft | the paragraph under a page heading |
 | `.mono` | 12.5px Geist Mono 500, uppercase | labels; `.mono.kicker` adds the amber diamond |
 
-Copy is never changed by styling: words come from the mock's `content.md` (Home, Projects)
-or stay as written (the other pages). Styling may only move an already marked word into `.accent`.
+Copy is never changed by styling. Styling may only move an already marked word into `.accent`.
 
 ## 4. Elevation: glass tiers
 
@@ -324,10 +327,9 @@ The phone hero starts at 88px top padding so Email remains above the fold at 320
 neighbours' slivers and edge gutters.
 
 The selected work section sits under the hero's horizon arc: "selected work" clears the arc
-at every width (lowered 162px on desktop, 88px more than before so the rim passes above
-"Hiring a developer?", and 180px at 760px and below, where the heading sits at the arc's
-lower left end); the bottom spacing gives the same amount back, plus the line
-the old tile numbers filled, so the scope band does not move. The Hiring panel may touch the arc.
+at every width: its row starts 142px below the top of the arc on desktop, so the rim passes above
+"Hiring a developer?", and 160px at 760px and below, where the heading sits at the arc's lower
+left end. The Hiring panel may touch the arc.
 
 The row is endless. home.js copies the tiles into a set before and a set after them
 (copies are `aria-hidden` and their links take `tabindex="-1"`, so Tab and screen readers
@@ -398,14 +400,14 @@ The set is fixed (owner's saved settings, extended by the black-hole FX round, 2
 the glare (shimmer) on every clickable glass button and panel, the tech pills and the contact
 menu's items; amber hover; the play/pause morph; the Copied check; press feel; the cursor
 spotlight on glass panels; blur-up headline words with one amber sweep; depth tilt; the cursor
-lens; stars twinkling (amplitude 1, rate ×1.6) with cross glints on 7% of near stars, at about a quarter strength across the sky and up to 70% around the cursor and scroll; occasional shooting stars (curving
+lens; stars twinkling (amplitude 1.25, rate ×2.2) with cross glints on 12% of near stars, at about a quarter strength across the sky and up to 70% around the cursor and scroll; occasional shooting stars (curving
 into the hole and flaring at the rim when it fills the screen, straight and tilted away when the
 screen is mostly sky); stars just outside a rim smeared toward it; the black hole's soft rim
 with embers, a 26 s swirl, and the crossing sweep and ripple once per pass; the interior's calm
 points falling to the centre and a dust spiral; the page transition; folding panels.
 
 - **Page transition** (`warp.js`, cover script in `Base.astro`): the first page of a visit
-  plays the full fall-in (about 2 s); links to Projects, Services, About and a case study dim
+  plays the full fall-in (0.7 s, so the headline shows in under a second); links to Projects, Services, About and a case study dim
   the page (340 ms) and the next page emerges from the centre (620 ms). Other links are a
   plain cut. It plays over a page that is already live: it takes no pointer events, and any
   click, key, wheel or touch finishes it. If the script never runs, the cover lifts after 3 s.
@@ -420,7 +422,7 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   stays fully drawn). Lens mounting does not read the setting: the refraction is static.
 - **Save-Data:** the same, plus every transition and animation stops (`.save-data`).
 - The hero is never hidden while fonts load (no intro wait). The transition's cover is the one
-  allowed cover: it never blocks input and lifts within about 2 s (3 s failsafe).
+  allowed cover: it never blocks input and lifts within 0.7 s of starting (3 s failsafe).
 - **Tours:** pointer and focus holds, an offscreen surface and a hidden browser tab temporarily
   hold autoplay. An open Project details dialog also holds the Inspector tour; both dialog
   state changes and the timer callback check that hold. Manual browsing pauses until Play:
@@ -454,3 +456,14 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   transition in section 6 is the one cover, and it never blocks input).
 - No gradient blobs or glow pools, no nebula wash, no identical icon-cards or hero-metric
   templates (PRODUCT.md anti-references).
+
+## 8. Speed
+
+Every page paints its main content and finishes loading in under one second on a slow 4G phone
+(1.6 Mbps, 150 ms round trips, slowed processor); `tests/speed.spec.js` times it on every change.
+What keeps it there, enforced by `npm run check:site`:
+
+- Styles are inlined in each page (`astro.config.mjs`), so only the HTML stands before first paint.
+- One script file per page, imported in `Base.astro`; the sky and the lens are fetched after it.
+- A page's HTML, fonts, script and eager images stay within 125 KB compressed.
+- Images below the first screen are lazy; the About portrait is AVIF with a WebP fallback.
