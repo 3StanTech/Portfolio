@@ -38,11 +38,11 @@ test('blocked script files leave a page that works', async ({ page }) => {
   const lit = async () => { const { channels } = await sharp(await page.locator('h1').screenshot()).stats(); return Math.max(...channels.slice(0, 3).map((c) => c.max)); };
   for (const route of ['/projects/#fundsicles', '/services/', '/']) {
     await page.goto(route);
-    await expect.poll(lit, { message: 'the entry cover lifts by itself', timeout: 8000 }).toBeGreaterThan(200);
-    await expect.poll(() => page.evaluate(state), { message: route, timeout: 8000 }).toMatchObject({ hidden: [], dead: [], contact: true });
+    await expect.poll(lit, { message: 'the entry cover lifts by itself' }).toBeGreaterThan(200);
+    await expect.poll(() => page.evaluate(state), { message: route }).toMatchObject({ hidden: [], dead: [], contact: true });
   }
   await page.goto('/projects/#fundsicles');
-  await expect(page.locator('.ins-build#fundsicles')).toBeInViewport({ timeout: 8000 });
+  await expect(page.locator('.ins-build#fundsicles')).toBeInViewport();
 });
 
 for (const [where, size] of /** @type {const} */ ([['a phone', PHONE], ['a desktop', { viewport: { width: 1280, height: 800 } }]])) {

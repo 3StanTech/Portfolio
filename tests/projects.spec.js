@@ -65,7 +65,8 @@ test('hovering a row shows its build, but never takes the preview away from keyb
   const cover = page.locator('.is-current .ins-cover');
   await cover.focus();
   await page.locator('.ins-pick').nth(5).hover();
-  await page.waitForTimeout(400);
+  await page.locator('.ins-pick').nth(5).hover({ position: { x: 60, y: 20 } });
+  await page.waitForTimeout(800);
   await expect(cover).toBeFocused();
 });
 
@@ -99,7 +100,6 @@ test('the phone capture is never hidden behind the details', async ({ page }) =>
           click(tab);
           const picture = /** @type {HTMLImageElement} */ (build.querySelector('.phone'));
           await picture.decode();
-          await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
           if (!picture.checkVisibility({ opacityProperty: true }) || Number(getComputedStyle(picture).opacity) < 1 || !picture.naturalWidth) found.push(`${row.textContent?.trim()}: no phone capture shows`);
           if (tab.getAttribute('aria-selected') !== 'true') found.push(`${row.textContent?.trim()}: ${tab.textContent} did not open`);
           cases++;
