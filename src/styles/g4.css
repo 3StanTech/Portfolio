@@ -105,6 +105,8 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .mono { margin: 0; font: 500 12.5px/1 var(--f-label); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-soft); }
 .kicker { display: inline-flex; align-items: center; gap: 10px; }
 .kicker::before { content: ''; width: 7px; height: 7px; rotate: 45deg; border-radius: 1px; background: var(--amber); box-shadow: 0 0 10px color-mix(in srgb, var(--amber) 70%, transparent); }
+/* First-screen lines are limited in em, never ch: ch is the width of the current font's zero, so a
+   line would re-wrap when the web font replaces its fallback. */
 .h1 { margin: 0; max-width: none; font: 700 clamp(50px, 1.5rem + 5.6vw, 106px)/.98 var(--f-display); letter-spacing: -.055em; }
 .h2 { margin: 0 0 18px; font: 700 clamp(40px, 1.5rem + 3.6vw, 82px)/1 var(--f-display); letter-spacing: -.052em; }
 .lead { margin: 0; font-size: 21px; color: var(--ink-soft); }
@@ -116,7 +118,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .hero { position: relative; min-height: 100dvh; display: grid; place-items: center; padding: 112px 0 230px; text-align: center; overflow: clip; }
 .hero-inner { position: relative; z-index: 2; display: grid; justify-items: center; }
 .hero .kicker { margin-bottom: 28px; }
-.sub { margin: 26px 0 36px; font-size: clamp(19px, 1rem + .4vw, 23px); line-height: 1.45; color: var(--ink-soft); max-width: 36ch; text-wrap: balance; }
+.sub { margin: 26px 0 36px; font-size: clamp(19px, 1rem + .4vw, 23px); line-height: 1.45; color: var(--ink-soft); max-width: 24.19em; text-wrap: balance; }
 /* The hero settles back as the page moves on (Chromium, Safari 26). */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -239,7 +241,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 .p-head { position: relative; padding: clamp(120px, 16vh, 156px) 0 56px; text-align: center; overflow-x: clip; }
 .p-head .inner { position: relative; z-index: 1; display: grid; justify-items: center; }
 .p-head .kicker { margin-bottom: 26px; }
-.p-head .h1 { font-size: clamp(48px, 1.5rem + 5vw, 100px); max-width: 13ch; }
+.p-head .h1 { font-size: clamp(48px, 1.5rem + 5vw, 100px); max-width: 9.126em; }
 .p-head .lead { margin-top: 22px; }
 .ins-wrap { position: relative; padding-bottom: 88px; overflow-x: clip; }
 
@@ -350,7 +352,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 /* ------------------------------ Pages: shared pieces ------------------------------
    Services, About, the case studies and 404 inherit the system: the Projects page head
    (.p-head), glass panels, hairline rows, amber diamond markers and quiet mono chips. */
-.p-head .lead { max-width: 52ch; text-wrap: pretty; }
+.p-head .lead { max-width: 34.94em; text-wrap: pretty; }
 .pg-sec { position: relative; padding: 64px 0; }
 /* Section headings share the selected-work heading's scale (.works-head h2). */
 .sec-h { margin: 0 0 28px; font: 700 clamp(28px, 1rem + 1.4vw, 40px)/1.06 var(--f-display); letter-spacing: -.04em; }
@@ -392,8 +394,8 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 .about-portrait { --radius: 34; padding: 8px; }
 .about-portrait img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 26px; corner-shape: superellipse(1.5); }
 .about-intro { display: grid; justify-items: start; gap: 22px; }
-.about-intro .h1 { font-size: clamp(44px, 1.5rem + 4.2vw, 88px); max-width: 13ch; }
-.about-intro .lead { max-width: 46ch; text-wrap: pretty; }
+.about-intro .h1 { font-size: clamp(44px, 1.5rem + 4.2vw, 88px); max-width: 9.126em; }
+.about-intro .lead { max-width: 30.91em; text-wrap: pretty; }
 .about-notes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: center; margin-top: 64px; }
 /* The italic serif aside: the page's one full serif line, in ink (accent words stay amber). */
 .aside { margin: 0; font: 400 italic clamp(28px, 1rem + 1.7vw, 42px)/1.15 var(--f-accent); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
@@ -445,7 +447,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 }
 @media (max-width: 960px) {
   .bento { grid-template-columns: 1fr; }
-  .ins { grid-template-columns: 1fr; }
+  .ins { grid-template-columns: minmax(0, 1fr); }
   .ins-side { position: static; }
 }
 @media (max-width: 860px) {
@@ -592,6 +594,8 @@ div.ins-cover { cursor: default; }
 @media (max-width: 360px) {
   .nav-links a { padding-inline: 5px; font-size: 13px; }
   .face-expanded, .isl-wrap { gap: 4px; }
+  .cta-more { padding-inline: 12px; }
+  .btn { white-space: normal; text-align: center; line-height: 1.2; }
 }
 @media not (prefers-reduced-transparency: reduce) {
   .contact .cta-more.glass { background-color: color-mix(in srgb, var(--page) 85%, transparent); }

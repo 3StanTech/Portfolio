@@ -54,10 +54,10 @@
   --frost: 18 22 32;                    /* frosted glass (About tech panel), RGB channels */
 
   /* ---- Type, layout ---- */
-  --f-display: 'Geist Variable', 'Geist', system-ui, sans-serif;
+  --f-display: 'Geist Variable', 'Geist Fallback', system-ui, sans-serif;
   --f-body: var(--f-display);
   --f-label: 'Geist Mono', ui-monospace, monospace;
-  --f-accent: 'DM Serif Display', Georgia, serif;
+  --f-accent: 'DM Serif Display', 'DM Serif Fallback', Georgia, serif;
   --maxw: 1200px;
   --gutter: 24px;
   --rail-pad: max(var(--gutter), (100vw - var(--maxw)) / 2);

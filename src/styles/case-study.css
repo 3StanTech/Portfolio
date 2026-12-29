@@ -8,8 +8,8 @@
 .crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); text-decoration: none; transition: color var(--t-fast); }
 .crumbs a:hover { color: var(--ink); }
 .crumbs [aria-current] { color: var(--ink); }
-.case-head .h1 { font-size: clamp(44px, 1.5rem + 4vw, 88px); max-width: 16ch; }
-.case-lede { margin-top: 22px; max-width: 60ch; text-wrap: pretty; }
+.case-head .h1 { font-size: clamp(44px, 1.5rem + 4vw, 88px); max-width: 11.232em; }
+.case-lede { margin-top: 22px; max-width: 40.32em; text-wrap: pretty; }
 
 .facts { --radius: 26; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 36px 0 0; padding: 20px 6px; }
 .facts div { padding: 2px 22px; border-left: 1px solid var(--hair); }

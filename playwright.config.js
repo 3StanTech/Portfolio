@@ -17,7 +17,9 @@ export default defineConfig({
   webServer: { command: `node tests/serve.mjs ${port}`, url: `http://127.0.0.1:${port}/`, reuseExistingServer: !ci },
   projects: [
     { name: 'chromium', testIgnore: 'speed.spec.js', use: { ...devices['Desktop Chrome'], ...chrome } },
-    ...(webkit ? [{ name: 'webkit', testIgnore: ['speed.spec.js', 'pages.spec.js'], use: { ...devices['Desktop Safari'] } }] : []),
+    // Safari's engine. CI draws it without a graphics card, a few frames a second, so it runs with
+    // still effects and without the tests that time movement or compare pixels (@chromium).
+    ...(webkit ? [{ name: 'webkit', testIgnore: ['speed.spec.js', 'pages.spec.js', 'motion.spec.js'], grepInvert: /@chromium/, timeout: 60_000, use: { ...devices['Desktop Safari'], contextOptions: { reducedMotion: /** @type {const} */ ('reduce') } } }] : []),
     // Alone and one at a time, so nothing else competes for the processor while it is timed.
     { name: 'speed', testMatch: 'speed.spec.js', workers: 1, fullyParallel: false, dependencies: ['chromium', ...(webkit ? ['webkit'] : [])], use: { ...devices['Desktop Chrome'], ...chrome } },
   ],

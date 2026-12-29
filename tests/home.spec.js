@@ -24,7 +24,7 @@ for (const width of [390, 1280, 1440, 1920]) {
   });
 }
 
-test('the row wraps both ways without a gap, and a resize keeps its place', async ({ page }) => {
+test('the row wraps both ways without a gap, and a resize keeps its place', { tag: '@chromium' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -44,7 +44,7 @@ test('the row wraps both ways without a gap, and a resize keeps its place', asyn
   expect(off, 'a tile sits in the centre').toBeLessThan(3);
 });
 
-test('a resize in the middle of a move still arrives at the build it was going to', async ({ page }) => {
+test('a resize in the middle of a move still arrives at the build it was going to', { tag: '@chromium' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
@@ -76,7 +76,7 @@ test('copied tiles stay out of Tab and screen readers but still open their build
   await page.waitForURL(/\/projects\/#./);
 });
 
-test.describe('the tour', () => {
+test.describe('the tour', { tag: '@chromium' }, () => {
   test('moves one build to the right every five seconds and holds under the pointer', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
@@ -131,7 +131,7 @@ test.describe('the tour', () => {
 
 test.describe('on a phone', () => {
   test.use(PHONE);
-  test('tapping Play starts the tour although the button keeps focus', async ({ page }) => {
+  test('tapping Play starts the tour although the button keeps focus', { tag: '@chromium' }, async ({ page }) => {
     await page.goto('/');
     await page.locator('.rail').scrollIntoViewIfNeeded();
     await page.getByRole('button', { name: 'Next build' }).tap();
@@ -153,7 +153,7 @@ test.describe('on a phone', () => {
   }
 });
 
-test('the process rail draws with the scroll and is fully drawn once motion is off', async ({ page }) => {
+test('the process rail draws with the scroll and is fully drawn once motion is off', { tag: '@chromium' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const drawn = () => page.locator('.prail').evaluate((el) => getComputedStyle(el).getPropertyValue('--p').trim());

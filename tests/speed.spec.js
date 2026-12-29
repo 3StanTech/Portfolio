@@ -33,24 +33,25 @@ for (const route of ROUTES) {
 }
 
 test('nothing on a desktop screen jumps while a page loads', async ({ browser, baseURL }) => {
-  /** @type {Record<string, number>} */
-  const jumps = {};
-  for (const route of ROUTES) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL }), page = await context.newPage(), cdp = await context.newCDPSession(page);
-    await cdp.send('Network.enable');
-    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 1_000_000, uploadThroughput: 190_000 });
+  const shifts = await Promise.all(ROUTES.map(async (route) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL }), page = await context.newPage();
+    // The fonts arrive late, so the page is drawn in its fallback fonts first.
+    await page.route('**/*.woff2', async (request) => { await new Promise((done) => setTimeout(done, 700)); await request.continue(); });
     await page.addInitScript(() => {
       const seen = { shift: 0 };
       Object.assign(window, { seen });
       new PerformanceObserver((list) => { for (const entry of /** @type {any[]} */ (list.getEntries())) if (!entry.hadRecentInput) seen.shift += entry.value; }).observe({ type: 'layout-shift', buffered: true });
     });
     await page.goto(route, { waitUntil: 'load' });
-    await page.waitForTimeout(1200);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1500);
     const shift = await page.evaluate(() => /** @type {any} */ (window).seen.shift);
-    if (shift > 0.05) jumps[route] = shift; // Projects lays its first sheet over the capture once scripts run (0.04)
     await context.close();
-  }
-  expect(jumps, 'layout shift by page').toEqual({});
+    return `${route} ${shift.toFixed(3)}`;
+  }));
+  console.log(shifts.join(', '));
+  // Projects lays its first sheet over the capture once scripts run, which counts as 0.04.
+  expect(shifts.filter((line) => Number(line.split(' ')[1]) > 0.05), 'layout shift by page').toEqual([]);
 });
 
 // The first page of a visit opens under a black cover (warp.js): loaded is not yet visible.

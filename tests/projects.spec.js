@@ -35,7 +35,7 @@ test('the arrow keys keep focus on a row that is in view, and Enter moves to the
   }
 });
 
-test('hovering a row shows its build, but never takes the preview away from keyboard focus', async ({ page }) => {
+test('hovering a row shows its build, but never takes the preview away from keyboard focus', { tag: '@chromium' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/projects/');
   await page.locator('.ins-pick').nth(3).hover();
@@ -57,20 +57,26 @@ test('the phone capture is never hidden behind the details', async ({ page }) =>
   for (const width of [390, 1000, 1080, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/projects/');
-    for (const row of await page.locator('.ins-pick').all()) {
-      await press(row);
-      await press(page.locator('.is-current .ins-cover'));
-      await painted(page);
-      for (const tab of await page.locator('.is-current [role=tab]').all()) {
-        await press(tab);
-        const { phone, sheet } = await page.locator('.is-current').evaluate((el) => ({ phone: /** @type {Element} */ (el.querySelector('.phone')).getBoundingClientRect().bottom, sheet: /** @type {Element} */ (el.querySelector('.ins-body')).getBoundingClientRect().top }));
-        expect(sheet, `${await row.textContent()} at ${width}px`).toBeGreaterThanOrEqual(phone);
+    // Every build and both tabs, clicked and measured in the page itself: 64 cases in four loads.
+    const covered = await page.evaluate(() => {
+      const click = (/** @type {Element | null} */ el) => el?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })), found = [];
+      for (const row of document.querySelectorAll('.ins-pick')) {
+        click(row);
+        const build = /** @type {Element} */ (document.querySelector('.ins-build.is-current'));
+        click(build.querySelector('.ins-cover'));
+        for (const tab of build.querySelectorAll('[role=tab]')) {
+          click(tab);
+          const phone = /** @type {Element} */ (build.querySelector('.phone')).getBoundingClientRect(), sheet = /** @type {Element} */ (build.querySelector('.ins-body')).getBoundingClientRect();
+          if (sheet.top < phone.bottom) found.push(`${row.textContent?.trim()}, ${tab.textContent}: covers ${Math.round(phone.bottom - sheet.top)}px`);
+        }
       }
-    }
+      return found;
+    });
+    expect(covered, `at ${width}px`).toEqual([]);
   }
 });
 
-test('the details sheet lies on the desktop capture, or flush below it on narrow screens', async ({ page }) => {
+test('the details sheet lies on the desktop capture, or flush below it on narrow screens', { tag: '@chromium' }, async ({ page }) => {
   // With motion on, as most visitors have it, and across a resize.
   for (const [from, to] of [[390, 390], [1000, 1280], [1280, 1000], [1440, 1440]]) {
     await page.setViewportSize({ width: from, height: 900 });
@@ -104,7 +110,7 @@ test('between 961 and 1079 pixels the page keeps its height while builds change'
   expect([...heights]).toHaveLength(1);
 });
 
-test('the sheet stays readable over its capture', async ({ page }) => {
+test('the sheet stays readable over its capture', { tag: '@chromium' }, async ({ page }) => {
   // Text colour against the brightest backdrop the sheet's own tint lets through (a white capture).
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -118,7 +124,7 @@ test('the sheet stays readable over its capture', async ({ page }) => {
   }
 });
 
-test.describe('the tour', () => {
+test.describe('the tour', { tag: '@chromium' }, () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test('moves on by itself, and holds while a details dialog is open', async ({ page }) => {
     await page.goto('/projects/');
@@ -146,7 +152,7 @@ test.describe('the tour', () => {
 
 test.describe('on a phone', () => {
   test.use(PHONE);
-  test('tapping Play starts the tour although the button keeps focus', async ({ page }) => {
+  test('tapping Play starts the tour although the button keeps focus', { tag: '@chromium' }, async ({ page }) => {
     await page.goto('/projects/#fundsicles');
     await page.waitForTimeout(600);
     await page.locator('.ins-tour').tap();
@@ -172,8 +178,6 @@ test.describe('on a phone', () => {
 
 test.describe('project details', () => {
   test.use({ viewport: { width: 1280, height: 700 } });
-  const box = (/** @type {Page} */ page) => page.locator('dialog.pm[open]').boundingBox().then((b) => /** @type {NonNullable<typeof b>} */ (b));
-
   test('closes with Escape, its button or a click outside, and gives focus back', async ({ page }) => {
     await page.goto('/projects/');
     const trigger = page.locator('.is-current .details'), dialog = page.locator('dialog.pm[open]');
@@ -189,8 +193,9 @@ test.describe('project details', () => {
   test('stays open when a drag starts inside or a scripted click lands on it', async ({ page }) => {
     await page.goto('/projects/');
     await page.locator('.is-current .details').click();
-    const { x, y, width } = await box(page);
-    await page.mouse.move(x + width / 2, y + 60); await page.mouse.down(); await page.mouse.move(10, 10); await page.mouse.up();
+    // From the title, as when selecting its text; a drag from the picture would start a file drag.
+    const title = await page.locator('dialog.pm[open] h2').boundingBox().then((b) => /** @type {NonNullable<typeof b>} */ (b));
+    await page.mouse.move(title.x + 20, title.y + title.height / 2); await page.mouse.down(); await page.mouse.move(10, 10, { steps: 4 }); await page.mouse.up();
     await page.locator('dialog.pm[open]').evaluate((el) => /** @type {HTMLElement} */ (el).click());
     await expect(page.locator('dialog.pm[open]')).toBeVisible();
   });

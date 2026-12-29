@@ -34,7 +34,7 @@ test('blocked script files leave a page that works', async ({ page }) => {
   await page.route('**/_astro/*.js', (route) => route.abort());
   for (const route of ['/projects/#fundsicles', '/services/', '/']) {
     await page.goto(route);
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').opacity), { message: 'the entry cover lifts by itself', timeout: 5000 }).not.toBe('1');
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === 'bh-failsafe' && a.playState !== 'finished').length), { message: 'the entry cover lifts by itself', timeout: 8000 }).toBe(0);
     expect(await page.evaluate(state), route).toMatchObject({ hidden: [], dead: [], contact: true });
   }
   await page.goto('/projects/#fundsicles');

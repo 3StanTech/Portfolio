@@ -19,30 +19,30 @@ colors:
   rail-b: "#9DBBE6"
 typography:
   display:
-    fontFamily: "Geist Variable, Geist, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist Fallback, system-ui, sans-serif"
     fontSize: "clamp(50px, 1.5rem + 5.6vw, 106px)"
     fontWeight: 700
     lineHeight: 0.98
     letterSpacing: "-0.055em"
   headline:
-    fontFamily: "Geist Variable, Geist, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist Fallback, system-ui, sans-serif"
     fontSize: "clamp(40px, 1.5rem + 3.6vw, 82px)"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "-0.052em"
   section:
-    fontFamily: "Geist Variable, Geist, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist Fallback, system-ui, sans-serif"
     fontSize: "clamp(28px, 1rem + 1.4vw, 40px)"
     fontWeight: 700
     lineHeight: 1.06
     letterSpacing: "-0.04em"
   lead:
-    fontFamily: "Geist Variable, Geist, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist Fallback, system-ui, sans-serif"
     fontSize: "21px"
     fontWeight: 400
     textColor: "{colors.ink-soft}"
   body:
-    fontFamily: "Geist Variable, Geist, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist Fallback, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.65
@@ -53,7 +53,7 @@ typography:
     letterSpacing: "0.07em"
     textTransform: "uppercase"
   accent:
-    fontFamily: "DM Serif Display, Georgia, serif"
+    fontFamily: "DM Serif Display, DM Serif Fallback, Georgia, serif"
     fontStyle: "italic"
     fontWeight: 400
     textColor: "{colors.amber}"
@@ -225,6 +225,8 @@ fills, shadows, the black hole's interior darkening) may be written inline as
   characters the copy uses (`npm run fonts`); any other character falls back to the full
   Fontsource file. Geist is preloaded in `Base.astro`, DM Serif italic only on pages whose h1 has
   an accent word (`accentHeading`).
+- Until they arrive, `Geist Fallback` and `DM Serif Fallback` (Arial and Georgia scaled to the same
+  widths) hold the layout still.
 
 | Class | Size | Use |
 |---|---|---|

@@ -3,7 +3,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { ROUTES, test, expect, visited, painted } from './site.js';
 
-const WIDTHS = [320, 390, 600, 768, 861, 1024, 1440];
+// 312 stands for a 320 px phone whose system draws text 2 or 3% wider than this machine does.
+const WIDTHS = [312, 320, 390, 600, 768, 861, 1024, 1440];
 test.beforeEach(({ page }) => visited(page));
 
 /** What a visitor would see as broken in the current layout. */

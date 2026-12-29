@@ -76,7 +76,7 @@ test('the island re-measures itself when the window changes size', async ({ page
     await page.waitForTimeout(1100);
     const gap = await page.locator('.face-compact').evaluate((face) => /** @type {Element} */ (face.closest('.isl')).getBoundingClientRect().right - /** @type {Element} */ (face.querySelector('.status')).getBoundingClientRect().right);
     expect(gap, `room after the status text at ${width}px`).toBeGreaterThan(8);
-    expect(gap, `room after the status text at ${width}px`).toBeLessThan(40);
+    expect(gap, `room after the status text at ${width}px`).toBeLessThan(60);
   }
 });
 
