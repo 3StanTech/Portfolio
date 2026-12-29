@@ -230,8 +230,7 @@ if (contactEl && more && pop) {
     more.setAttribute('aria-expanded', String(open));
     pop.classList.toggle('open', open);
     if (open) adapt(pop);
-    // Read the menu's layout first: Safari refuses focus until it has seen that the menu is visible.
-    if (open && focusFirst && pop.offsetWidth) items()[0]?.focus();
+    if (open && focusFirst) items()[0]?.focus();
   };
   pop.inert = true;
   let ht;

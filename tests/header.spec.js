@@ -49,20 +49,18 @@ for (const width of [320, 360, 390, 600, 861, 1440]) {
       await painted(page);
       await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Tristan Dolfo, home' }).focus();
       await expect.poll(() => mode(page)).toBe('expanded');
-      await page.waitForTimeout(900);
-      const cut = await page.locator('.face-expanded').evaluate((face) => {
+      const fit = () => page.locator('.face-expanded').evaluate((face) => {
         const outer = /** @type {Element} */ (face.closest('.isl')).getBoundingClientRect(), row = /** @type {Element} */ (face.closest('.isl-wrap')).getBoundingClientRect();
         const inner = [...face.querySelectorAll('a')].map((a) => a.getBoundingClientRect()).filter((r) => r.width);
         const logo = /** @type {Element} */ (face.querySelector('.logo')).getBoundingClientRect();
         return { links: inner.every((r) => r.left >= outer.left - 1 && r.right <= outer.right + 1), row: row.left >= 0 && row.right <= innerWidth, logo: Math.round(logo.width) };
       });
-      expect(cut, `scrolled ${y}`).toEqual({ links: true, row: true, logo: 32 });
+      await expect.poll(fit, { message: `the open island, scrolled ${y}`, timeout: 8000 }).toEqual({ links: true, row: true, logo: 32 });
       await page.locator(':focus').evaluate((el) => /** @type {HTMLElement} */ (el).blur());
 
       await page.getByRole('button', { name: 'check me out' }).press('Enter');
-      await page.waitForTimeout(700);
-      const box = await page.locator(menu).boundingBox();
-      expect(box && box.x >= 11 && box.x + box.width <= width - 11, `menu ${JSON.stringify(box)}, scrolled ${y}`).toBe(true);
+      await expect(page.locator(menu)).toBeVisible();
+      await expect.poll(async () => { const box = await page.locator(menu).boundingBox(); return box && box.x >= 11 && box.x + box.width <= width - 11; }, { message: `the menu keeps its margins, scrolled ${y}` }).toBe(true);
       await page.keyboard.press('Escape');
     }
   });

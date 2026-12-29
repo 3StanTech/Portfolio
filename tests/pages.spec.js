@@ -3,8 +3,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { ROUTES, test, expect, visited, painted } from './site.js';
 
-// 312 stands for a 320 px phone whose system draws text 2 or 3% wider than this machine does.
-const WIDTHS = [312, 320, 390, 600, 768, 861, 1024, 1440];
+// Linux, which CI uses, draws text 2 or 3% wider than a Mac, so on a Mac 312 stands for a 320 px phone.
+const WIDTHS = [process.env.CI ? 320 : 312, 390, 600, 768, 861, 1024, 1440];
 test.beforeEach(({ page }) => visited(page));
 
 /** What a visitor would see as broken in the current layout. */
