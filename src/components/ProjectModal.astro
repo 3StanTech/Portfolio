@@ -12,14 +12,17 @@ const twin = d.coverStill && await getImage({ src: d.coverStill, widths, sizes }
 ---
 <dialog class="pm" id={`pm-${d.slug}`} aria-labelledby={`pm-title-${d.slug}`}>
   <div class="pm-inner">
-    <button class="pm-close btn glass" data-kind="dark" data-tier="clear" data-pill type="button" data-modal-close aria-label="Close">
+    <button class="pm-close btn glass" data-glass="shade" data-kind="dark" data-tier="clear" data-pill type="button" data-modal-close aria-label="Close">
       <svg aria-hidden="true"><use href="#i-close" /></svg>
     </button>
     <div class="pm-media">
-      <picture>
-        {twin && <source data-still={calm} media={calm} srcset={twin.srcSet.attribute || twin.src} sizes={sizes} />}
-        <Image src={d.cover} alt={d.coverAlt ?? `${d.title} home page`} widths={widths} sizes={sizes} />
-      </picture>
+      <template data-scripted>
+        <picture>
+          {twin && <source data-still={calm} media={calm} srcset={twin.srcSet.attribute || twin.src} sizes={sizes} />}
+          <Image src={d.cover} alt={d.coverAlt ?? `${d.title} home page`} widths={widths} sizes={sizes} />
+        </picture>
+        {twin && <button class="pm-play glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill type="button" aria-pressed="true" aria-label="Pause the animation"><svg class="i-pause" aria-hidden="true"><use href="#i-pause" /></svg><svg class="i-play" aria-hidden="true"><use href="#i-play" /></svg></button>}
+      </template>
     </div>
     <div class="pm-body" tabindex="0" role="region" aria-label={`${d.title} details`}>
       <p class="pm-meta">

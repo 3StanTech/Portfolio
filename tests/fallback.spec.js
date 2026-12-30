@@ -32,6 +32,39 @@ test.describe('without JavaScript', () => {
   }
 });
 
+test.describe('without JavaScript, on a phone', () => {
+  test.use({ ...PHONE, javaScriptEnabled: false });
+  test('Projects downloads only the pictures it shows', async ({ page }) => {
+    /** @type {string[]} */
+    const asked = [];
+    page.on('request', (request) => { if (request.resourceType() === 'image') asked.push(new URL(request.url()).pathname); });
+    await page.goto('/projects/', { waitUntil: 'networkidle' });
+    expect(await page.locator('.ins-build img:visible').count()).toBe(await page.locator('.ins-build').count());
+    const project = await page.locator('.ins-build img:visible').evaluateAll((all) => all.map((img) => new URL(/** @type {HTMLImageElement} */ (img).currentSrc).pathname));
+    const rest = await page.locator('img:visible').evaluateAll((all) => all.map((img) => new URL(/** @type {HTMLImageElement} */ (img).currentSrc).pathname));
+    expect(asked).toEqual(expect.arrayContaining(project));
+    // By picture, not by file: a browser may take another size of one it shows.
+    const picture = (/** @type {string} */ file) => file.split('.')[0], shown = rest.map(picture);
+    expect(asked.filter((file) => file.startsWith('/_astro/') && !shown.includes(picture(file))), 'pictures fetched but not shown').toEqual([]);
+  });
+});
+
+test('between 961 and 1079 pixels the sheet has its final height before the script comes', { tag: '@chromium' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1400 });
+  const release = await hold(page, SCRIPT);
+  await page.goto('/projects/', { waitUntil: 'commit' });
+  const height = () => page.locator('.ins-panel').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  await page.locator('.ins-body:visible').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await painted(page);
+  const before = await height();
+  release();
+  await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+  await page.evaluate(() => document.fonts.ready);
+  await painted(page); await painted(page);
+  expect(Math.abs(await height() - before), 'pixels it grew by').toBeLessThanOrEqual(4);
+});
+
 test('blocked script files leave a page that works', async ({ page }) => {
   await page.route('**/_astro/*.js', (route) => route.abort());
   // The brightest pixel of the headline, as drawn: under the black cover there is none.
@@ -86,6 +119,103 @@ test('focus on a stand-in control moves to the real one when the script comes', 
     await expect(page.locator(to)).toHaveJSProperty('tagName', 'BUTTON');
     await page.unroute(SCRIPT);
   }
+});
+
+test.describe('a script that comes late leaves a visitor where they are', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the row of projects keeps the tile with focus, or the ones browsed to, on screen', async ({ page }) => {
+    for (const [how, width, which] of /** @type {[string, number, number][]} */ ([['focus', 1280, 5], ['focus', 768, 1], ['focus', 1000, 1], ['scroll', 1280, 5]])) {
+      await page.setViewportSize({ width, height: 800 });
+      const release = await hold(page, SCRIPT);
+      await page.goto('/', { waitUntil: 'commit' });
+      const tile = page.locator('.rail > li:not([data-rail-copy])').nth(which);
+      await tile.waitFor();
+      if (how === 'focus') await tile.locator('a').focus();
+      else await tile.evaluate((li) => { li.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); const rail = /** @type {HTMLElement} */ (li.parentElement); rail.scrollTo({ left: rail.scrollLeft + li.getBoundingClientRect().left - 40, behavior: 'instant' }); });
+      await expect(tile, `${how} at ${width}px: before the script`).toBeInViewport({ ratio: 0.9 });
+      release();
+      await expect(page.locator('.works')).toHaveClass(/is-ready/);
+      await painted(page); await painted(page);
+      await expect(tile, `${how} at ${width}px: after it`).toBeInViewport({ ratio: 0.9 });
+      if (how === 'focus') await expect(tile.locator('a')).toBeFocused();
+      await page.unroute(SCRIPT);
+    }
+  });
+
+  /** Where an element is on the screen. @param {import('@playwright/test').Locator} el */
+  const top = (el) => el.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  for (const [where, size] of /** @type {const} */ ([['a phone', { width: 390, height: 844 }], ['a desktop', { width: 1280, height: 800 }]])) {
+    for (const late of [false, true]) {
+      test(`a visitor who reads on from a linked project keeps their place, on ${where}${late ? ', 3 s without the script' : ''}`, async ({ page, browserName }) => {
+        await page.setViewportSize(size);
+        const release = await hold(page, SCRIPT);
+        // The 3 s limit passes when the test says so, not when a busy machine is slow.
+        await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => { if (ms === 3000) { Object.assign(window, { giveUp: run }); return 0; } return later(run, ms); }); });
+        await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
+        const build = page.locator('.ins-build#fundsicles');
+        await expect(build).toBeVisible();
+        const wait = page.locator('html.js-wait');
+        await expect(wait, 'the script is still on its way').toHaveCount(1);
+        expect(await page.locator('.ins-build:visible').evaluateAll((all) => all.map((el) => el.id)), 'the linked project, before the script').toEqual(['fundsicles']);
+        // Down to the end of the project's sheet, part of the project still on screen.
+        await expect.poll(async () => { if (browserName === 'webkit') await page.evaluate(() => scrollBy({ top: 120, behavior: 'instant' })); /* its wheel can turn seconds later */ else await page.mouse.wheel(0, 120); return build.evaluate((el) => el.getBoundingClientRect().bottom < innerHeight * 0.7); }, { intervals: [100] }).toBe(true);
+        // Until the last turn of the wheel has been drawn.
+        await page.evaluate(() => new Promise((done) => { let last = -1, since = 0; const timer = setInterval(() => { if (scrollY !== last) { last = scrollY; since = performance.now(); } else if (performance.now() - since > 400) { clearInterval(timer); done(undefined); } }, 50); }));
+        const actions = build.locator('.ins-actions'), before = await top(actions), start = await top(build);
+        if (late) {
+          await page.evaluate(() => /** @type {any} */ (window).giveUp());
+          await expect(wait).toHaveCount(0);
+          expect(Math.abs(await top(build) - start), 'pixels it moved after 3 s').toBeLessThanOrEqual(2);
+        }
+        release();
+        await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+        await page.waitForLoadState('load');
+        await page.waitForTimeout(700); // a glide back, if any
+        await expect(page.locator('.is-current')).toHaveAttribute('id', 'fundsicles');
+        await expect(page.locator('.ins-tour'), 'a linked project keeps the tour paused').toHaveAttribute('aria-pressed', 'false');
+        if (!late) expect(Math.abs(await top(actions) - before), 'pixels it moved').toBeLessThanOrEqual(40);
+        await expect(build).toBeInViewport();
+        // The address still names the project, so a reload or Back finds it.
+        await expect(page).toHaveURL(/#fundsicles$/);
+        await page.unroute(SCRIPT);
+      });
+    }
+  }
+
+  test('3 s without the script do not move a visitor reading the list of projects', async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await hold(page, SCRIPT);
+    await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
+    await page.locator('.ins-build#fundsicles').waitFor();
+    const row = page.locator('.ins-pick').nth(1);
+    await expect.poll(async () => { if (browserName === 'webkit') await page.evaluate(() => scrollBy({ top: 60, behavior: 'instant' })); else await page.mouse.wheel(0, 60); return page.evaluate(() => scrollY); }).toBeGreaterThan(50);
+    await page.waitForTimeout(400);
+    const before = await top(row);
+    await expect(page.locator('html.js-wait')).toHaveCount(0);
+    expect(await top(row), 'after 3 s').toBe(before);
+    release();
+    await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(700);
+    expect(Math.abs(await top(row) - before), 'and when the script comes').toBeLessThanOrEqual(2);
+  });
+
+  test('a tier with keyboard focus stays open', async ({ page }) => {
+    const release = await hold(page, SCRIPT);
+    await page.goto('/services/', { waitUntil: 'commit' });
+    const tier = page.locator('.svc-tier').nth(1), quote = tier.locator('a.btn');
+    await quote.waitFor();
+    await page.keyboard.press('Tab');
+    await quote.focus();
+    release();
+    await expect(tier.locator('.rv-tog')).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => tier.locator('.dia').evaluate((el) => el.getBoundingClientRect().height > 20 && getComputedStyle(el).opacity === '1')).toBe(true);
+    await expect(quote).toBeFocused();
+    await page.locator('.isl').hover();
+    await quote.evaluate((el) => /** @type {HTMLElement} */ (el).blur());
+    await expect(tier.locator('.rv-tog'), 'and folds when focus leaves').toHaveAttribute('aria-expanded', 'false');
+  });
 });
 
 for (const [what, file] of [['sky', '**/_astro/sky.*.js'], ['lens', '**/_astro/lens.*.js']]) {

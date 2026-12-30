@@ -10,6 +10,7 @@ html {
   scroll-padding-top: 96px;
 }
 html.save-data { scroll-behavior: auto; }
+.ins, .closer { overflow-anchor: none; } /* the scripts that fold projects away keep the place themselves */
 /* No body background: the galaxy canvas (z-index -1) would sit under it; the page colour lives on <html>. */
 body {
   margin: 0;

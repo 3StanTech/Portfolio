@@ -29,6 +29,10 @@ if (rail && works) {
     if (img) { img.loading = 'lazy'; img.dataset.src = img.getAttribute('src') || ''; img.dataset.srcset = img.getAttribute('srcset') || ''; img.removeAttribute('srcset'); img.removeAttribute('src'); }
     return c;
   });
+  // Where the visitor has got to before this script came: the first tile on screen, and any with focus.
+  const edge = rail.getBoundingClientRect().left, tiles = real.map((li) => li.getBoundingClientRect());
+  const seen = rail.scrollLeft > 4 ? Math.max(0, tiles.findIndex((r) => r.left > edge - r.width / 2)) : 0;
+  const focused = real.findIndex((li) => li.contains(document.activeElement));
   const before = copy(), after = copy();
   rail.prepend(...before); rail.append(...after);
   const feed = (img) => { if (!img.dataset.src) return; if (img.dataset.srcset) img.srcset = img.dataset.srcset; img.src = img.dataset.src; delete img.dataset.src; };
@@ -59,9 +63,14 @@ if (rail && works) {
   // row has arrived and no finger is on it, a pos outside the real set shifts by one set
   // (identical pixels). Presses during a move add up, kept inside the copies.
   const at = () => Math.round((rail.scrollLeft - base()) / step());
-  const full = Math.floor((rail.clientWidth + 18) / step());
-  let pos = Math.max(0, Math.floor((full - 1) / 2)), pending = false, touching = false, settle = 0;
-  // Start with the first build as the leftmost full tile. The copies above turned on centre
+  // How many tiles are whole when one rests in the centre, and the space left of the first of them:
+  // the fade at the row's edges (g4.css) stays inside it.
+  const whole = () => 2 * Math.floor(Math.max(0, rail.clientWidth - real[0].offsetWidth) / 2 / step()) + 1;
+  const fade = () => rail.style.setProperty('--edge', Math.max(0, (rail.clientWidth - whole() * step() + 18) / 2) + 'px');
+  fade();
+  const shown = whole(), lead = focused >= 0 && (focused < seen || focused >= seen + shown) ? focused : seen;
+  let pos = Math.min(count - 1, lead + (shown - 1) / 2), pending = false, touching = false, settle = 0;
+  // Start with the first build (or where the visitor was) as the leftmost full tile. The copies above turned on centre
   // snapping (g4.css); nothing may change the snapping after this, or the browser pulls the row
   // back to the tile it had snapped before.
   rail.scrollTo({ left: base() + pos * step(), behavior: 'instant' });
@@ -89,6 +98,7 @@ if (rail && works) {
   rail.addEventListener('scroll', () => { if (native) clearTimeout(settle); else idle(); }, { passive: true });
   // A resize mid-move keeps the target: jump to it in the new geometry, then settle.
   addEventListener('resize', () => requestAnimationFrame(() => {
+    fade();
     if (pending) rail.scrollTo({ left: base() + pos * step(), behavior: 'instant' });
     settled();
   }));
@@ -150,7 +160,12 @@ if (rail && works) {
   rail.addEventListener('keydown', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', ' '].includes(e.key)) setPlaying(false);
   });
-  onStill(() => { if (still()) setPlaying(false); });
+  onStill(() => {
+    if (!still()) return;
+    setPlaying(false);
+    // A slide under way ends where it was going, at once.
+    if (pending) { rail.scrollTo({ left: base() + pos * step(), behavior: 'instant' }); settled(); }
+  });
 }
 
 // ---------- Process rail ----------

@@ -41,9 +41,9 @@ const ordered = groups.flatMap(({ projects }) => projects);
   <section class="ins-panel" id="ins-panel" aria-label="Selected build">
     <div class="ins-top">
       <div class="ins-ctl">
-        <button class="ins-tour glass" data-glass="thin" data-kind="dark" data-tier="regular" data-pill type="button" aria-pressed="true" aria-label="Pause the project tour"><svg data-i="pause" class="icon" aria-hidden="true"><use href="#i-pause" /></svg><svg data-i="play" class="icon" aria-hidden="true"><use href="#i-play" /></svg></button>
-        <button class="ins-prev glass" data-glass="thin" data-kind="dark" data-tier="regular" data-pill type="button" aria-label="Previous build"><svg class="icon" aria-hidden="true"><use href="#i-chev-l" /></svg></button>
-        <button class="ins-next glass" data-glass="thin" data-kind="dark" data-tier="regular" data-pill type="button" aria-label="Next build"><svg class="icon" aria-hidden="true"><use href="#i-chev-r" /></svg></button>
+        <button class="ins-tour glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill type="button" aria-pressed="true" aria-label="Pause the project tour"><svg data-i="pause" class="icon" aria-hidden="true"><use href="#i-pause" /></svg><svg data-i="play" class="icon" aria-hidden="true"><use href="#i-play" /></svg></button>
+        <button class="ins-prev glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill type="button" aria-label="Previous build"><svg class="icon" aria-hidden="true"><use href="#i-chev-l" /></svg></button>
+        <button class="ins-next glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill type="button" aria-label="Next build"><svg class="icon" aria-hidden="true"><use href="#i-chev-r" /></svg></button>
       </div>
     </div>
 
@@ -56,8 +56,8 @@ const ordered = groups.flatMap(({ projects }) => projects);
           <div class="ins-cover-wrap">
             <div class="ins-cover">
               <Image class="desk" src={d.shots.desktop} alt={`${d.title} on a desktop screen`} widths={[640, 960, 1280, 1600]} sizes="(max-width: 960px) 92vw, 52rem" loading={i === 0 ? 'eager' : 'lazy'} />
-              <Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" fetchpriority="low" />
-              <span class="flip-hint glass" data-kind="dark" data-tier="regular" data-pill aria-hidden="true"><svg class="to-phone"><use href="#i-handset" /></svg><svg class="to-desk"><use href="#i-desk" /></svg></span>
+              <template data-scripted><Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" fetchpriority="low" /></template>
+              <span class="flip-hint glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill aria-hidden="true"><svg class="to-phone"><use href="#i-handset" /></svg><svg class="to-desk"><use href="#i-desk" /></svg></span>
             </div>
           </div>
           <div class="ins-body glass" data-kind="dark" data-tier="thick" data-adapt="card">
@@ -102,3 +102,47 @@ const ordered = groups.flatMap(({ projects }) => projects);
     })}
   </section>
 </div>
+<script is:inline>
+  // Between 961 and 1079px the sheet lies below its capture, and every project's sheet is as tall
+  // as the tallest (both tabs), so the page keeps its height while projects change. Measured here,
+  // before the first paint and when the fonts are in, and again by projects.js on a new width.
+  // Only sheet content is copied: captures stay unloaded, and the copy has no minimum height, so a
+  // reservation never feeds the next measurement.
+  window.insReserve = function () {
+    const panel = document.getElementById('ins-panel');
+    if (!panel || !matchMedia('(min-width: 961px) and (max-width: 1079px)').matches) return;
+    let tallest = 0;
+    panel.querySelectorAll('.ins-body').forEach(function (body) {
+      const sheet = body.cloneNode(true);
+      sheet.classList.remove('ins-swap'); sheet.inert = true; sheet.setAttribute('aria-hidden', 'true');
+      [sheet].concat(Array.from(sheet.querySelectorAll('*'))).forEach(function (el) {
+        ['id', 'aria-controls', 'aria-labelledby'].forEach(function (name) { el.removeAttribute(name); });
+        if (el.classList.contains('glass')) el.dataset.lens = 'none';
+      });
+      sheet.style.cssText = 'position: absolute; inset: 0 auto auto 0; height: auto; margin: 0; visibility: hidden; pointer-events: none; animation: none; transition: none; transform: none; translate: none; min-height: 0 !important; max-height: none !important; width: ' + panel.getBoundingClientRect().width + 'px';
+      panel.append(sheet);
+      const tabs = Array.from(sheet.querySelectorAll('[data-tab-panel]'));
+      tabs.forEach(function (shown) {
+        tabs.forEach(function (tab) { tab.hidden = false; tab.style.display = tab === shown ? 'block' : 'none'; });
+        tallest = Math.max(tallest, sheet.getBoundingClientRect().height);
+      });
+      sheet.remove();
+    });
+    panel.style.setProperty('--ins-sheet-min-height', Math.ceil(tallest) + 'px');
+  };
+  window.insReserve();
+  if (document.fonts) document.fonts.ready.then(window.insReserve);
+  // The build a link names shows from the first paint: a browser marks it as the page's target only
+  // once the page's script has run. A row pressed before then is marked by the browser at once, and
+  // remembered (data-pressed) for projects.js until the visitor scrolls on.
+  (function () {
+    const ins = document.querySelector('.ins'), named = document.getElementById(location.hash.slice(1));
+    if (named && named.matches('.ins-build')) named.classList.add('is-named');
+    ins.querySelector('.ins-list').addEventListener('click', function (e) {
+      if (!e.target.closest('.ins-pick')) return;
+      ins.dataset.pressed = '';
+      if (named) named.classList.remove('is-named');
+    });
+    ['wheel', 'touchmove', 'keydown'].forEach(function (move) { addEventListener(move, function () { delete ins.dataset.pressed; }, { passive: true }); });
+  })();
+</script>

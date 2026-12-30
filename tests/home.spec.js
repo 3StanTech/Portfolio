@@ -1,5 +1,5 @@
 // Home: the hero, the endless work row with its tour, and the folding process rail.
-import { PHONE, test, expect, visited, painted } from './site.js';
+import { CALM, PHONE, test, expect, visited, painted } from './site.js';
 
 test.beforeEach(({ page }) => visited(page));
 /** @typedef {import('@playwright/test').Page} Page */
@@ -143,6 +143,42 @@ test.describe('the tour', { tag: '@chromium' }, () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     expect(await page.locator('.rail-tour svg').evaluateAll((all) => all.filter((svg) => svg.getBoundingClientRect().width > 0).length)).toBe(1);
   });
+});
+
+test('a slide under way ends at its tile the moment motion is switched off', { tag: '@chromium' }, async ({ page }) => {
+  const [, prepare] = CALM[1];
+  await prepare(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const names = await builds(page);
+  await full(page);
+  // All in one go, so the slide has only just begun however slow the machine is.
+  const { from, at } = await page.locator('.rail').evaluate((rail) => {
+    const next = /** @type {HTMLElement} */ (document.querySelector('.paddle[data-dir="1"]')), start = rail.scrollLeft;
+    next.click(); next.click();
+    /** @type {any} */ (window).meter(true);
+    return { from: start, at: rail.scrollLeft };
+  });
+  expect(at).toBeGreaterThan(from);
+  expect((await full(page))[0]).toBe(names[2]);
+  expect(await page.locator('.rail').evaluate((rail) => rail.scrollLeft), 'it was there at once').toBe(at);
+});
+
+test('whole tiles are never faded', { tag: '@chromium' }, async ({ page }) => {
+  for (const width of [390, 768, 1080, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await full(page);
+    const { fade, first, dim } = await page.locator('.rail').evaluate((rail) => {
+      // The mask's own length, worked out by the browser, and each whole tile's own strength.
+      const probe = rail.appendChild(document.createElement('i')); probe.style.cssText = 'position: absolute; width: var(--fade)';
+      const wide = probe.getBoundingClientRect().width; probe.remove();
+      const whole = [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; });
+      return { fade: wide, first: Math.min(...whole.map((li) => li.getBoundingClientRect().left)), dim: Math.min(...whole.map((li) => Number(getComputedStyle(/** @type {Element} */ (li.firstElementChild)).opacity))) };
+    });
+    expect(fade, `at ${width}px, the first whole tile starts at ${first}`).toBeLessThanOrEqual(first + 1);
+    expect(dim, `at ${width}px`).toBeGreaterThan(0.98);
+  }
 });
 
 test.describe('on a phone', () => {

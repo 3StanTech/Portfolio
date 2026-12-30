@@ -81,6 +81,7 @@ test('the accessibility scan reports a missing name, a missing alt, faint text a
 for (const route of ROUTES) {
   for (const width of [390, 1440]) {
     test(`${route} passes axe at ${width}px`, async ({ page }) => {
+      test.setTimeout(90_000); // up to eight scans of a large page
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
@@ -135,12 +136,12 @@ const faint = async (page, within = 'body') => {
         if (!hit || !(el.contains(hit) || hit.contains(el))) continue; // clipped away, or under something
         if (frames.some((f) => { const r = f.getBoundingClientRect(); return box.top < r.top - 1 || box.bottom > r.bottom + 1 || box.left < r.left - 1 || box.right > r.right + 1; })) continue;
         // Text fades by design where the page passes under the header and at a scroller's edges.
-        const near = (/** @type {Element} */ f) => { const r = f.getBoundingClientRect(), x = f.scrollWidth > f.clientWidth + 1, y = f.scrollHeight > f.clientHeight + 1; return (x && (box.left - r.left < 90 || r.right - box.right < 90)) || (y && (box.top - r.top < 30 || r.bottom - box.bottom < 30)); };
+        const near = (/** @type {Element} */ f) => { const r = f.getBoundingClientRect(), x = f.scrollWidth > f.clientWidth + 1, y = f.scrollHeight > f.clientHeight + 1; const item = el.closest('li, a')?.getBoundingClientRect(); return (x && item && (item.left < r.left - 1 || item.right > r.right + 1)) || (y && (box.top - r.top < 30 || r.bottom - box.bottom < 30)); };
         const fades = (scrollY > 0 && box.top < 130) || frames.some(near);
         found.push({ fades, words: words.slice(0, 40), rgb: [r, g, b], a: a * shows, needs: size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5, box: { x: box.x, y: box.y, w: box.width, h: box.height } });
       }
     }
-    document.head.insertAdjacentHTML('beforeend', '<style data-no-text>* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } svg :is(text, tspan) { fill: transparent !important; }</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style data-no-text>* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; transition: none !important; } svg :is(text, tspan) { fill: transparent !important; }</style>');
     return found;
   }, within);
   const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -225,6 +226,95 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
       expect(details.lines, `${name}: its details were read`).toBeGreaterThan(5);
       await page.keyboard.press('Escape');
     }
+  });
+
+  /** How an icon stands out from the brightest of what is behind it. @param {import('@playwright/test').Locator} button */
+  const icon = async (button) => {
+    const linear = (/** @type {number} */ v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), light = (/** @type {number[]} */ [r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    const ink = await button.evaluate((el) => {
+      const svg = [...el.querySelectorAll('svg')].find((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })); if (!svg) throw new Error('No icon shows');
+      const cv = document.createElement('canvas'); cv.width = cv.height = 1; const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+      ctx.fillStyle = getComputedStyle(svg).color; ctx.fillRect(0, 0, 1, 1); const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      let shows = 1; for (let up = /** @type {Element | null} */ (svg); up; up = up.parentElement) shows *= Number(getComputedStyle(up).opacity);
+      return { rgb: [r, g, b], a: a / 255 * shows };
+    });
+    await button.evaluate((el) => { for (const svg of el.querySelectorAll('svg')) svg.style.visibility = 'hidden'; });
+    const { data } = await sharp(await button.screenshot()).extract({ left: 11, top: 11, width: 18, height: 18 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    await button.evaluate((el) => { for (const svg of el.querySelectorAll('svg')) svg.style.visibility = ''; });
+    const under = []; for (let p = 0; p < data.length; p += 3) under.push([data[p], data[p + 1], data[p + 2]]);
+    const back = under.sort((a, b) => light(a) - light(b))[Math.floor(under.length * 0.95)], seen = ink.rgb.map((c, i) => c * ink.a + back[i] * (1 - ink.a));
+    return (light(seen) + 0.05) / (light(back) + 0.05);
+  };
+
+  test('the controls that lie on a project picture', async ({ page }) => {
+    test.setTimeout(150_000);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/projects/');
+      await page.waitForTimeout(800);
+      for (const row of await page.locator('.ins-pick').all()) {
+        const name = `${(await row.textContent())?.trim()} at ${width}px`;
+        await row.dispatchEvent('click', { detail: 1 });
+        await page.locator('.is-current .desk').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+        await page.locator('.ins-panel').evaluate((el) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 96, behavior: 'instant' }));
+        await page.mouse.move(1, 1);
+        await painted(page);
+        const buttons = page.locator('.ins-ctl button, .is-current .flip-hint');
+        expect(await buttons.count()).toBe(4);
+        for (const button of await buttons.all()) expect(await icon(button), `${name}, ${await button.getAttribute('aria-label') ?? 'flip'}`).toBeGreaterThan(3);
+        await page.locator('.ins-next').hover();
+        expect(await icon(page.locator('.ins-next')), `${name}, hovered`).toBeGreaterThan(3);
+        await page.locator('.is-current .details').press('Enter');
+        await page.locator('dialog[open] .pm-media img').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+        expect(await icon(page.locator('dialog[open] .pm-close')), `${name}, Close with focus`).toBeGreaterThan(3);
+        const pause = page.locator('dialog[open] .pm-play');
+        if (await pause.count()) { // it hides under reduced motion, which these tests ask for
+          await pause.evaluate((el) => { el.style.display = 'grid'; });
+          expect(await icon(pause), `${name}, pause`).toBeGreaterThan(3);
+        }
+        await page.keyboard.press('Escape');
+      }
+    }
+  });
+
+  test('a button and a menu row while the glare passes over them', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/services/');
+    await page.waitForTimeout(1500);
+    /** Looks at ten moments of the sweep. @param {string} target */
+    const swept = async (target) => {
+      for (let step = 1; step <= 10; step++) {
+        const at = await page.locator(target).evaluate((el, share) => { const glare = el.getAnimations().find((a) => /** @type {any} */ (a).animationName === 'fx-glare'); if (!glare) return false; glare.pause(); glare.currentTime = share * 850; return true; }, step / 11);
+        expect(at, `the glare runs on ${await page.locator(target).textContent()}`).toBe(true);
+        await page.waitForTimeout(300); // the text is back from the last picture taken without it
+        const { found, lines } = await faint(page, target);
+        expect(lines).toBeGreaterThan(0);
+        expect(found, `${target}, ${step} of 10`).toEqual([]);
+      }
+    };
+    await page.locator('.svc-tier a.btn').first().evaluate((el) => { el.id = 'under-test'; el.scrollIntoView({ block: 'center', behavior: 'instant' }); });
+    await page.locator('#under-test').hover();
+    await page.waitForTimeout(700); // its tier has opened, which moved it
+    await page.locator('#under-test').hover();
+    await page.waitForTimeout(700); // the tint and the colour have changed
+    await swept('#under-test');
+    await page.getByRole('button', { name: 'check me out' }).press('Enter');
+    await page.waitForTimeout(900);
+    await page.locator('#contact-menu > a').first().evaluate((el) => { document.getElementById('under-test')?.removeAttribute('id'); el.id = 'under-test'; });
+    await swept('#under-test');
+    // The same row over the brightest project picture, on a narrow screen.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/projects/#fundsicles');
+    const picture = page.locator('.is-current .desk');
+    await picture.evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+    await picture.evaluate((img) => scrollTo({ top: img.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' }));
+    await page.getByRole('button', { name: 'check me out' }).press('Enter');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(1200);
+    await page.locator('#contact-menu > :focus').evaluate((el) => { el.id = 'under-test'; });
+    await swept('#under-test');
   });
 
   test('the contact menu over a page of text', async ({ page }) => {

@@ -8,6 +8,9 @@ import { context, still, onStill } from './space.js';
 import { startWarp } from './warp.js';
 
 const body = document.body;
+// Pictures that only a script can bring on screen (the phone captures, the details dialogs) sit in
+// templates, so a visitor without one does not download them.
+for (const kept of /** @type {HTMLTemplateElement[]} */ ($$('template[data-scripted]'))) kept.replaceWith(kept.content);
 const EMAIL = body.dataset.email || '';
 
 // ---------- Rim lens ----------
@@ -336,8 +339,19 @@ if (!still() && 'IntersectionObserver' in window) {
 // ---------- Project details dialogs ----------
 // An animated picture has a still twin. Reduced motion picks it by its media query, which has no
 // counterpart for Save-Data, so there it is picked for every screen.
-const pickStills = () => { for (const twin of /** @type {HTMLSourceElement[]} */ ($$('source[data-still]'))) twin.media = still() ? 'all' : twin.dataset.still ?? ''; };
+const pickStills = () => {
+  for (const twin of /** @type {HTMLSourceElement[]} */ ($$('source[data-still]'))) {
+    const button = $('.pm-play', twin.closest('.pm-media') ?? document);
+    twin.media = still() || button?.getAttribute('aria-pressed') === 'false' ? 'all' : twin.dataset.still ?? '';
+  }
+};
 pickStills(); onStill(pickStills);
+for (const button of $$('.pm-play')) button.addEventListener('click', () => {
+  const on = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(on));
+  button.setAttribute('aria-label', on ? 'Pause the animation' : 'Play the animation');
+  pickStills();
+});
 let lastTrigger = null;
 document.addEventListener('click', (e) => {
   const trigger = /** @type {HTMLElement | null | undefined} */ (targetOf(e)?.closest('[data-project-modal]'));
@@ -396,6 +410,8 @@ for (const panel of $$('.rv')) {
     else st.pinned = true;
     render();
   };
+  // Focus may have come before this script.
+  if (panel.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) { st.focused = true; render(); }
   panel.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, { passive: true });
   panel.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch' || !hoverDevice.matches) return; st.hovered = true; render(); });
   panel.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch' || !st.hovered) return; st.hovered = false; render(); });
