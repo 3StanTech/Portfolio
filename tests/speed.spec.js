@@ -1,6 +1,7 @@
 // Every page loads in under one second on an emulated slow 4G phone (1.6 Mbps, 150 ms round trips)
 // with a slowed processor: its main content, its load event, and its headline out from under the
-// entry animation a first visit opens with. Each of three loads must make it, not their average.
+// entry animation a first visit opens with. Each of three loads must make it, not their average
+// (a set with a slow one is taken once more, playwright.config.js).
 import { ROUTES, PHONE, test, expect } from './site.js';
 
 const LIMIT = 1000;

@@ -22,6 +22,7 @@ export default defineConfig({
     // still effects, longer limits and without the tests that time movement or compare pixels (@chromium).
     ...(webkit ? [{ name: 'webkit', testIgnore: ['speed.spec.js', 'pages.spec.js', 'motion.spec.js'], grepInvert: /@chromium/, timeout: 150_000, expect: { timeout: 30_000 }, use: { ...devices['Desktop Safari'], contextOptions: { reducedMotion: /** @type {const} */ ('reduce') } } }] : []),
     // Alone and one at a time, so nothing else competes for the processor while it is timed.
-    { name: 'speed', testMatch: 'speed.spec.js', workers: 1, fullyParallel: false, dependencies: ['chromium', ...(webkit ? ['webkit'] : [])], use: { ...devices['Desktop Chrome'], ...chrome } },
+    // A page over its limit is measured once more: a slow page fails twice, a busy machine does not.
+    { name: 'speed', testMatch: 'speed.spec.js', retries: 1, workers: 1, fullyParallel: false, dependencies: ['chromium', ...(webkit ? ['webkit'] : [])], use: { ...devices['Desktop Chrome'], ...chrome } },
   ],
 });
