@@ -11,6 +11,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   retries: 0,
+  expect: { timeout: 10_000 },
   workers: ci ? 4 : undefined,
   reporter: ci ? [['github'], ['list']] : 'line',
   use: { baseURL: `http://127.0.0.1:${port}` },
@@ -18,9 +19,10 @@ export default defineConfig({
   projects: [
     { name: 'chromium', testIgnore: 'speed.spec.js', use: { ...devices['Desktop Chrome'], ...chrome } },
     // Safari's engine. CI draws it without a graphics card, a few frames a second, so it runs with
-    // still effects and without the tests that time movement or compare pixels (@chromium).
-    ...(webkit ? [{ name: 'webkit', testIgnore: ['speed.spec.js', 'pages.spec.js', 'motion.spec.js'], grepInvert: /@chromium/, timeout: 60_000, use: { ...devices['Desktop Safari'], contextOptions: { reducedMotion: /** @type {const} */ ('reduce') } } }] : []),
+    // still effects, longer limits and without the tests that time movement or compare pixels (@chromium).
+    ...(webkit ? [{ name: 'webkit', testIgnore: ['speed.spec.js', 'pages.spec.js', 'motion.spec.js'], grepInvert: /@chromium/, timeout: 150_000, expect: { timeout: 30_000 }, use: { ...devices['Desktop Safari'], contextOptions: { reducedMotion: /** @type {const} */ ('reduce') } } }] : []),
     // Alone and one at a time, so nothing else competes for the processor while it is timed.
-    { name: 'speed', testMatch: 'speed.spec.js', workers: 1, fullyParallel: false, dependencies: ['chromium', ...(webkit ? ['webkit'] : [])], use: { ...devices['Desktop Chrome'], ...chrome } },
+    // A page over its limit is measured once more: a slow page fails twice, a busy machine does not.
+    { name: 'speed', testMatch: 'speed.spec.js', retries: 1, workers: 1, fullyParallel: false, dependencies: ['chromium', ...(webkit ? ['webkit'] : [])], use: { ...devices['Desktop Chrome'], ...chrome } },
   ],
 });

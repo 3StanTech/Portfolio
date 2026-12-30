@@ -12,7 +12,7 @@
 // Horizons: [data-horizon="in"] (the hero; you fall in scrolling down) and
 // [data-horizon="out"] (the closer; you leave into the footer). Pages with neither get no hole.
 // Under reduced motion or Save-Data: a still interior and rim, no embers, sweep or ripple.
-import { mulberry, approach, smooth, clamp, easeInOutCubic, rgb, curve, sagAt, slopeAt, still, context } from './space.js';
+import { mulberry, approach, smooth, clamp, easeInOutCubic, rgb, curve, sagAt, slopeAt, still, onStill, context } from './space.js';
 
 // The soft rim: blurred bands (bloom, glow) and a sharp core, each layer's alpha rising with heat.
 const SPEC = {
@@ -286,7 +286,7 @@ export function startHole() {
   let ro = 0;
   new ResizeObserver(() => { if (!ro) ro = requestAnimationFrame(() => { ro = 0; measure(); }); }).observe(document.body);
   addEventListener('scroll', () => { if (still()) schedule(); }, { passive: true });
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { last = performance.now(); schedule(); });
+  onStill(() => { last = performance.now(); schedule(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else { last = performance.now(); schedule(); } });
   return api;
 }

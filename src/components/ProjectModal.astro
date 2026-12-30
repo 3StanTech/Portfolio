@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import { getImage, Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 
 interface Props { project: CollectionEntry<'projects'> }
@@ -7,6 +7,8 @@ const { project } = Astro.props;
 const d = project.data;
 const liveLabel = d.liveLabel ?? 'Visit the site';
 const caseStudyHref = `/projects/${d.slug}/`;
+const widths = [520, 900], sizes = '(max-width: 700px) 92vw, 640px', calm = '(prefers-reduced-motion: reduce)';
+const twin = d.coverStill && await getImage({ src: d.coverStill, widths, sizes });
 ---
 <dialog class="pm" id={`pm-${d.slug}`} aria-labelledby={`pm-title-${d.slug}`}>
   <div class="pm-inner">
@@ -14,7 +16,10 @@ const caseStudyHref = `/projects/${d.slug}/`;
       <svg aria-hidden="true"><use href="#i-close" /></svg>
     </button>
     <div class="pm-media">
-      <Image src={d.cover} alt={d.coverAlt ?? `${d.title} home page`} widths={[520, 900]} sizes="(max-width: 700px) 92vw, 640px" />
+      <picture>
+        {twin && <source data-still={calm} media={calm} srcset={twin.srcSet.attribute || twin.src} sizes={sizes} />}
+        <Image src={d.cover} alt={d.coverAlt ?? `${d.title} home page`} widths={widths} sizes={sizes} />
+      </picture>
     </div>
     <div class="pm-body" tabindex="0" role="region" aria-label={`${d.title} details`}>
       <p class="pm-meta">

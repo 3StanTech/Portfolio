@@ -1,4 +1,5 @@
 // The island header and the contact menu, by touch, mouse and keyboard.
+import { contact } from '../src/data/contact.ts';
 import { PHONE, test, expect, visited, painted } from './site.js';
 
 const island = '.isl', menu = '#contact-menu';
@@ -35,7 +36,12 @@ test.describe('by touch', () => {
     await expect(page.locator(island)).toHaveAttribute('data-mode', 'expanded');
     // A scripted or assistive click has no press behind it, so it follows the link at once.
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Services' }).evaluate((el) => /** @type {HTMLElement} */ (el).click());
-    await page.waitForURL('**/services/');
+    await expect(page, 'a scripted click on an open island').toHaveURL(/\/services\/$/);
+    // Also while the island is closed, and although it was touched before.
+    await expect(page.locator(island)).toHaveAttribute('data-mode', 'compact');
+    await page.locator(island).dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true });
+    await page.getByRole('link', { name: 'About' }).first().evaluate((el) => /** @type {HTMLElement} */ (el).click());
+    await expect(page, 'a scripted click on a closed island').toHaveURL(/\/about\/$/);
   });
 });
 
@@ -89,7 +95,11 @@ test('the menu opens from the keyboard, closes with Escape and gives focus back'
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   // Closed is closed at once: nothing in it can take focus while it animates shut.
-  expect(await page.locator(menu).evaluate((el) => /** @type {HTMLElement} */ (el).inert)).toBe(true);
+  await trigger.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  expect(await page.locator(menu).evaluate((el) => el.contains(document.activeElement)), 'focus went into the closed menu').toBe(false);
+  await expect(page.locator(':focus')).toHaveCount(1);
 });
 
 test('under reduced motion the menu is complete the moment it opens', async ({ page }) => {
@@ -117,10 +127,14 @@ test('the island holds still under a resting pointer', async ({ page }) => {
   await page.evaluate(() => scrollTo({ top: 700, behavior: 'instant' }));
   await expect.poll(() => mode(page)).toBe('mini');
   await page.waitForTimeout(900); // until it has shrunk
-  const flips = page.locator(island).evaluate((el) => new Promise((done) => { let n = 0; new MutationObserver((list) => { n += list.length; }).observe(el, { attributes: true, attributeFilter: ['data-mode'] }); setTimeout(() => done(n), 1500); }));
+  // Every change of face in the next second and a half: it should open once, and stay open.
+  const faces = page.locator(island).evaluate((el) => new Promise((done) => {
+    const seen = [el.getAttribute('data-mode')], look = () => { const now = el.getAttribute('data-mode'); if (now !== seen.at(-1)) seen.push(now); };
+    const timer = setInterval(look, 8); setTimeout(() => { clearInterval(timer); done(seen); }, 1500);
+  }));
   const box = await page.locator(island).boundingBox();
   if (box) await page.mouse.move(box.x + 3, box.y + box.height / 2);
-  expect(await flips).toBe(1);
+  expect(await faces).toEqual(['mini', 'expanded']);
 });
 
 test('copying the address says so, then puts the label back', async ({ page, context, browserName }) => {
@@ -132,6 +146,7 @@ test('copying the address says so, then puts the label back', async ({ page, con
   await copy.click();
   await expect(copy).toContainText('Copied');
   await expect(page.locator('[data-copy-status]')).toContainText('Email address copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contact.email);
   await expect(copy).toContainText('Copy email address');
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); });
   await copy.click();

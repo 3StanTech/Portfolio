@@ -6,10 +6,9 @@
 import { $, $$ } from './dom.js';
 import { still } from './space.js';
 
-
 // ---------- Headline: one amber sweep after the words land, then a glow on the accent ----------
 function sweep(h1) {
-  const words = $$('.w', h1); if (!words.length) return;
+  const words = $$('.w', h1); if (!words.length || still()) return;
   const r = h1.getBoundingClientRect(), W = r.width, D = 1150, t0 = performance.now();
   const pos = words.map((w) => { const b = w.getBoundingClientRect(); return [b.left - r.left, b.top - r.top]; });
   h1.classList.add('fx-sweep');
@@ -17,7 +16,8 @@ function sweep(h1) {
     const k = Math.min(1, (now - t0) / D), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
     const bx = -0.3 * W + 1.6 * W * e;
     words.forEach((w, j) => w.style.setProperty('--b', `${(bx - pos[j][0] - pos[j][1] * 0.45).toFixed(1)}px`));
-    if (k < 1) requestAnimationFrame(tick);
+    if (still()) h1.classList.remove('fx-sweep'); // asked for while it runs
+    else if (k < 1) requestAnimationFrame(tick);
     else {
       h1.classList.remove('fx-sweep'); h1.classList.add('fx-glow');
       setTimeout(() => h1.classList.remove('fx-glow'), 1300);
@@ -69,7 +69,7 @@ function spot(el) {
 if (!still()) {
   for (const h1 of $$('[data-words]')) {
     const n = $$('.w', h1).length;
-    // The last word lands at 80ms + (n - 1) * 55ms + 760ms; the sweep starts then.
+    // The last word lands at 80ms + (n - 1) * 55ms + 760ms; the sweep starts about then.
     setTimeout(() => sweep(h1), 80 + (n - 1) * 55 + 700);
   }
   $$('.rail-tour, .ins-tour').forEach(morph);

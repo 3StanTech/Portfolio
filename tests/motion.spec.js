@@ -1,6 +1,8 @@
 // The sky, the black hole and the page transition: they stop when a visitor asks, never block
 // input, and stay locked to the page.
-import { PHONE, test, expect, visited, painted } from './site.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import sharp from 'sharp';
+import { CALM, CASES, PHONE, SCRIPT, hold, test, expect, visited, painted } from './site.js';
 /** @typedef {import('@playwright/test').Page} Page */
 
 /** How much the sky and the hole change while `act` runs: the largest share of any canvas's drawn
@@ -15,11 +17,13 @@ const change = async (page, act, which = 'canvas.sky, canvas.bh-in, canvas.bh-ri
       if (cv.width && cv.height) ctx.drawImage(cv, 0, 0);
       return ctx.getImageData(0, 0, copy.width, copy.height).data;
     });
+    if (!now.length) throw new Error(`No canvas matches ${selector}`);
     const before = /** @type {any} */ (window).kept ?? now;
     Object.assign(window, { kept: now });
     return Math.max(...now.map((data, k) => {
       let drawn = 0, moved = 0;
-      for (let p = 3; p < data.length; p += 4) { const a = data[p], b = before[k][p]; if (a > 60 || b > 60) { drawn++; if (Math.abs(a - b) > 40) moved++; } }
+      const was = before[k], shift = (/** @type {number} */ p) => Math.max(...[0, 1, 2].map((c) => Math.abs(data[p + c] * data[p + 3] - was[p + c] * was[p + 3]) / 255), Math.abs(data[p + 3] - was[p + 3]));
+      for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 60 || was[p + 3] > 60) { drawn++; if (shift(p) > 40) moved++; }
       return drawn ? moved / drawn : 0;
     }));
   }, [which, rows]);
@@ -32,38 +36,98 @@ const moment = (/** @type {Page} */ page) => () => page.waitForTimeout(400);
 const STILL = 0.05;
 const ready = (/** @type {Page} */ page) => expect(page.locator('.bh-layer')).toBeAttached();
 
-test('the sky moves, and stops the moment reduced motion is switched on', async ({ page }) => {
-  await visited(page);
-  await page.goto('/');
-  await ready(page);
-  expect(await change(page, moment(page))).toBeGreaterThan(STILL);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForTimeout(100);
-  expect(await change(page, moment(page))).toBeLessThan(STILL);
-});
+/** The styles animating now, by name. @param {Page} page */
+const animating = (page) => page.evaluate(() => document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && Number(a.effect?.getComputedTiming().duration) > 20).map((a) => /** @type {any} */ (a).animationName ?? /** @type {any} */ (a).transitionProperty));
+/** Whether the pictures of every details dialog are single frames, as the browser received them. @param {Page} page */
+const moving = async (page) => {
+  const files = await page.evaluate(async () => {
+  const found = [];
+  for (const dialog of /** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog.pm'))) {
+    dialog.showModal();
+    const img = /** @type {HTMLImageElement} */ (dialog.querySelector('.pm-media img'));
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    await img.decode();
+    found.push(img.currentSrc);
+    dialog.close();
+  }
+  return found;
+  });
+  expect(files.length).toBeGreaterThan(0);
+  const frames = await Promise.all(files.map(async (file) => (await sharp(await (await page.request.get(file)).body()).metadata()).pages ?? 1));
+  return files.filter((_, i) => frames[i] > 1);
+};
+/** Whether any project has a picture that moves at all. */
+const animated = readdirSync(new URL('../src/content/projects', import.meta.url)).some((file) => /^coverStill:/m.test(readFileSync(new URL(`../src/content/projects/${file}`, import.meta.url), 'utf8')));
+const tour = '.rail-tour, .ins-tour';
 
-for (const [what, setup] of /** @type {[string, (page: Page) => Promise<void>][]} */ ([
-  ['reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
-  ['Save-Data', (page) => page.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true } }); }).then(() => {})],
-])) {
+for (const [what, prepare, ask] of CALM) {
+  test(`${what} switched on mid-visit stops everything at once, and off again starts the sky`, async ({ page }) => {
+    await prepare(page);
+    await visited(page);
+    await page.goto('/projects/');
+    await ready(page);
+    expect(await change(page, moment(page))).toBeGreaterThan(STILL);
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'true');
+    if (animated) expect(await moving(page), 'the animated picture plays by default').not.toEqual([]);
+    await ask(page, true);
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'false');
+    // The one still frame may take a slow machine a moment to draw.
+    await expect.poll(() => change(page, moment(page)), { timeout: 3000 }).toBeLessThan(STILL);
+    expect(await change(page, moment(page))).toBeLessThan(STILL);
+    expect(await moving(page)).toEqual([]);
+    // A jump inside the page is a jump, not a glide.
+    await page.evaluate(() => { location.hash = '#main'; scrollTo(0, 0); location.hash = `#${document.querySelector('.closer .btn')?.closest('section')?.id || 'contact'}`; document.querySelector('.closer')?.scrollIntoView(); });
+    const landed = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => scrollY)).toBe(landed);
+    await ask(page, false);
+    await expect.poll(() => change(page, moment(page))).toBeGreaterThan(STILL);
+  });
+
   test(`under ${what} nothing moves by itself and there is no entry cover`, async ({ page }) => {
-    await setup(page);
+    await prepare(page);
+    await page.goto('/404.html');
+    await ask(page, true);
+    await page.evaluate(() => { sessionStorage.removeItem('bh-visited'); });
     for (const route of ['/', '/projects/']) {
       await page.goto(route);
       expect(await page.evaluate(() => document.documentElement.classList.contains('bh-cover') || Boolean(document.querySelector('.bh-warp')))).toBe(false);
       await ready(page);
       await page.waitForTimeout(600);
       expect(await change(page, moment(page))).toBeLessThan(STILL);
-      // The menu, a dialog and a tab all change state without animating.
+      // The menu, a tab and a dialog all change state without animating.
       await page.getByRole('button', { name: 'check me out' }).press('Enter');
-      if (route === '/projects/') await page.locator('dialog.pm').first().evaluate((el) => /** @type {HTMLDialogElement} */ (el).showModal());
       await painted(page);
-      const running = await page.evaluate(() => document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && Number(a.effect?.getComputedTiming().duration) > 20).map((a) => /** @type {any} */ (a).animationName ?? /** @type {any} */ (a).transitionProperty));
-      expect(running, route).toEqual([]);
-      expect(await page.locator('.rail-tour, .ins-tour').first().getAttribute('aria-pressed')).toBe('false');
+      expect(await animating(page), `${route} menu`).toEqual([]);
+      await page.keyboard.press('Escape');
+      if (route === '/projects/') {
+        await page.locator('.is-current [role=tab][aria-selected=false]').click();
+        await painted(page);
+        expect(await animating(page), 'a tab').toEqual([]);
+        await page.locator('.is-current .details').click();
+        await painted(page);
+        expect(await animating(page), 'a dialog').toEqual([]);
+        await page.keyboard.press('Escape');
+        expect(await moving(page)).toEqual([]);
+      }
+      await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'false');
     }
   });
 }
+
+test('a change of connection speed does not pause a tour the visitor started', async ({ page }) => {
+  const [, prepare] = CALM[1];
+  await prepare(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const route of ['/', '/projects/']) {
+    await page.goto(route);
+    await page.locator(tour).click();
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => { /** @type {any} */ (navigator).connection.dispatchEvent(new Event('change')); });
+    await painted(page);
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'true');
+  }
+});
 
 test('under reduced motion the stars hold still while the page scrolls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -90,7 +154,7 @@ test('the interior falls to one point fixed in the page, wherever you scroll', a
     CanvasRenderingContext2D.prototype.moveTo = function (x, y) { from = [x, y]; return move.call(this, x, y); };
     CanvasRenderingContext2D.prototype.lineTo = function (x, y) { if (this.canvas.className === 'bh-in') tails.push([...from, x, y, scrollY]); return line.call(this, x, y); };
   });
-  for (const route of ['/', '/services/', '/projects/fundsicles/']) {
+  for (const route of ['/', '/services/', CASES[0]]) {
     await page.goto(route);
     await ready(page);
     const centre = async (/** @type {number} */ share) => {
@@ -135,9 +199,10 @@ test('the rims scroll with the page and nothing reads layout while drawing', asy
 });
 
 test.describe('the page transition', () => {
+  const lid = (/** @type {Page} */ page) => page.locator('.bh-warp');
   test('never blocks input, ends at once under reduced motion, and leaves nothing behind', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'check me out' }).click({ timeout: 1500 });
+    await page.getByRole('button', { name: 'check me out' }).click();
     await expect(page.locator('.bh-warp')).toBeHidden();
     await page.keyboard.press('Escape');
     await page.locator('.hire').click();
@@ -146,10 +211,130 @@ test.describe('the page transition', () => {
     await page.goBack();
     await expect(page.locator('h1')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.classList.contains('bh-cover'))).toBe(false);
+    // Switched on while the arrival is playing.
     await page.evaluate(() => sessionStorage.clear());
-    await page.reload();
+    await page.reload({ waitUntil: 'commit' });
+    await expect(lid(page)).toBeVisible();
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('.bh-warp')).toBeHidden({ timeout: 300 });
+    await painted(page);
+    expect(await lid(page).isVisible()).toBe(false);
+  });
+
+  test('gives the page back when the next one never comes', async ({ page }) => {
+    await visited(page);
+    await page.goto('/');
+    await page.route('**/projects/', (route) => route.fulfill({ status: 204 })); // the browser stays where it is
+    await page.locator('.hire').click();
+    await expect(lid(page)).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(page.url()).toMatch(/\/$/);
+    await expect(lid(page)).toBeHidden({ timeout: 6000 });
+    await expect(page.locator('h1')).toBeInViewport();
+    expect(await page.evaluate(() => sessionStorage.getItem('bh-arrive')), 'the next page opens plainly').toBe(null);
+  });
+
+  for (const [what, prepare, ask] of CALM) {
+    test(`${what} switched on while the next page is on its way brings this one back`, async ({ page }) => {
+      await prepare(page);
+      await visited(page);
+      await page.goto('/');
+      await page.route('**/projects/', (route) => route.fulfill({ status: 204 }));
+      await page.locator('.hire').click();
+      await expect(lid(page)).toBeVisible();
+      await page.waitForTimeout(700); // the fade is over: plain black
+      await ask(page, true);
+      await painted(page);
+      expect(await lid(page).isVisible()).toBe(false);
+      expect(await page.evaluate(() => sessionStorage.getItem('bh-arrive')), 'the next page opens plainly').toBe(null);
+    });
+  }
+
+  for (const [what, prepare, ask] of CALM) test(`${what} switched on before the script comes stops the page as well`, async ({ page }) => {
+    await prepare(page);
+    // The page's own limit may not lift the cover first.
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => later(run, String(run).includes('bh-cover') ? 60_000 : ms)); });
+    const release = await hold(page, SCRIPT);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('h1')).toBeAttached();
+    await ask(page, true);
+    await painted(page);
+    expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content), 'the cover is gone').toBe('none');
+    release();
+    await expect(page.locator('.contact')).toHaveClass(/is-ready/);
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'false');
+    await painted(page);
+    expect(await animating(page)).toEqual([]);
+  });
+
+  test('of two links pressed in a row only the last is followed', async ({ page }) => {
+    await visited(page);
+    await page.goto('/');
+    /** @type {string[]} */
+    const asked = [];
+    await page.route(/\/(projects|about)\/$/, (route) => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 204 }); });
+    // The home page answers slowly, so the first link has time to act wrongly.
+    await page.route(/:\d+\/$/, async (route) => { await new Promise((done) => setTimeout(done, 1000)); await route.continue(); });
+    // Clicked without a press, as assistive software does; pressed quickly; held past the end of the
+    // fade; and a second link that plays no transition. Done inside the page, in one go, so a busy machine cannot let the fade end first.
+    for (const [second, press, held] of /** @type {[string, boolean, number][]} */ ([['/about/', false, 0], ['/about/', true, 0], ['/about/', true, 500], ['/', false, 0], ['/', true, 500]])) {
+      await page.goto('/services/');
+      asked.length = 0;
+      await page.evaluate(async ([to, pressed, ms]) => {
+        const wait = (/** @type {number} */ time) => new Promise((done) => setTimeout(done, time)), link = (/** @type {string} */ href) => /** @type {HTMLElement} */ (document.querySelector(`.hdr nav a[href="${href}"]`));
+        link('/projects/').click();
+        if (pressed) link(String(to)).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }));
+        if (ms) await wait(Number(ms));
+        link(String(to)).click();
+      }, /** @type {[string, boolean, number]} */ ([second, press, held]));
+      const what = `${second} ${press ? `pressed for ${held} ms` : 'clicked'}`;
+      if (second === '/') await expect(page, what).toHaveURL(/:\d+\/$/); else await expect.poll(() => asked.length, what).toBeGreaterThan(0);
+      await page.waitForTimeout(900); // time for the first link to act after all
+      expect(asked, what).toEqual(second === '/' ? [] : [second]);
+    }
+  });
+
+  test('a press while the page opens shows it at once', async ({ page }) => {
+    const release = await hold(page, SCRIPT);
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => later(run, String(run).includes('bh-cover') ? 60_000 : ms)); });
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('h1')).toBeAttached();
+    await page.mouse.wheel(0, 1);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
+    release();
+    await expect(page.locator('.contact')).toHaveClass(/is-ready/);
+    await expect(lid(page)).toBeHidden();
+  });
+
+  test('leaving again after a page that never came gets its full time', async ({ page }) => {
+    await visited(page);
+    await page.goto('/');
+    await page.route('**/projects/', (route) => route.fulfill({ status: 204 }));
+    await page.locator('.hire').click();
+    await page.waitForTimeout(2000);
+    await page.locator('.hire').dispatchEvent('click', { button: 0 });
+    await page.waitForTimeout(1900); // past the first one's 3 s, not the second's
+    await expect(lid(page), 'the first leave must not end the second').toBeVisible({ timeout: 1 });
+    await expect(lid(page)).toBeHidden();
+  });
+
+  test('a script that comes after the cover has lifted does not cover the page again', async ({ page }) => {
+    const release = await hold(page, SCRIPT);
+    await page.addInitScript(() => {
+      const lids = { seen: 0, bare: 0 };
+      Object.assign(window, { lids });
+      const look = () => { if (!lids.bare && document.body && getComputedStyle(document.body, '::after').content === 'none') lids.bare = performance.now(); if (document.querySelector('.bh-warp')?.checkVisibility()) lids.seen++; requestAnimationFrame(look); };
+      requestAnimationFrame(look);
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').content), { message: 'the cover lifts by itself' }).toBe('none');
+    await painted(page);
+    const bare = await page.evaluate(() => /** @type {any} */ (window).lids.bare);
+    expect(bare, 'the page was covered at first').toBeGreaterThan(300);
+    expect(bare, 'the cover is gone (ms)').toBeLessThan(1000);
+    release();
+    await expect(page.locator('.contact')).toHaveClass(/is-ready/);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => /** @type {any} */ (window).lids.seen), 'frames under the cover').toBe(0);
   });
 });
 

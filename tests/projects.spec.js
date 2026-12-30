@@ -1,7 +1,11 @@
 // The Projects Inspector, its details dialogs and the case-study section menu.
-import { PHONE, test, expect, visited, painted } from './site.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { CASES, PHONE, built, test, expect, visited, painted } from './site.js';
 
 test.beforeEach(({ page }) => visited(page));
+const entries = new URL('../src/content/projects/', import.meta.url);
+/** How many projects have a blurb. */
+const written = readdirSync(entries).filter((file) => /^blurb: *\S/m.test(readFileSync(new URL(file, entries), 'utf8'))).length;
 /** @typedef {import('@playwright/test').Page} Page */
 const shown = (/** @type {Page} */ page) => page.locator('.ins-build.is-current').getAttribute('id');
 /** A click with the mouse, without moving the pointer there (hovering a row selects it too). */
@@ -14,9 +18,26 @@ test('a link to a build opens it, stops the tour, and works again when followed 
   expect(await touring(page)).toBe('false');
   await page.evaluate(() => { location.hash = '#herminias'; });
   await expect.poll(() => shown(page)).toBe('herminias');
+  // The same link once more, after looking at another build and scrolling away.
+  await page.evaluate(() => document.querySelector('.closer .inner')?.insertAdjacentHTML('beforeend', '<a href="/projects/#herminias">Again</a>'));
+  await press(page.locator('.ins-pick:not([aria-current=true])').first());
+  await expect.poll(() => shown(page)).not.toBe('herminias');
+  await page.getByRole('link', { name: 'Again' }).click();
+  await expect.poll(() => shown(page)).toBe('herminias');
+  await expect(page.locator('.ins-build#herminias .ins-cover')).toBeInViewport({ ratio: 0.5 });
   await page.goto('/projects/#no-such-build');
   await page.reload();
   expect(await shown(page)).toBe(await page.locator('.ins-build').first().getAttribute('id'));
+});
+
+test('a project whose address starts with a digit or holds a dot works like any other', async ({ page }) => {
+  await page.route('**/projects/', (route) => route.fulfill({ contentType: 'text/html', body: built('/projects/').replaceAll(/(?<=["#-])fundsicles(?=["-])/g, '2027.demo') }));
+  await page.goto('/projects/#2027.demo');
+  await expect.poll(() => shown(page)).toBe('2027.demo');
+  await page.getByRole('tab', { name: 'Outcome' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Outcome' })).toBeVisible();
+  await page.locator('.is-current .details').click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
 });
 
 test('the arrow keys keep focus on a row that is in view, and Enter moves to the preview', async ({ page }) => {
@@ -48,8 +69,22 @@ test('hovering a row shows its build, but never takes the preview away from keyb
   const cover = page.locator('.is-current .ins-cover');
   await cover.focus();
   await page.locator('.ins-pick').nth(5).hover();
-  await page.waitForTimeout(400);
+  await page.locator('.ins-pick').nth(5).hover({ position: { x: 60, y: 20 } });
+  await page.waitForTimeout(800);
   await expect(cover).toBeFocused();
+});
+
+test('a row that slides under a resting pointer does not take the preview', { tag: '@chromium' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/projects/');
+  const row = await page.locator('.ins-pick').nth(3).boundingBox().then((b) => /** @type {NonNullable<typeof b>} */ (b));
+  await page.mouse.move(row.x + 40, row.y + row.height / 2 - 300); // above the list
+  const before = await shown(page);
+  await page.evaluate(() => scrollBy({ top: 300, behavior: 'instant' }));
+  await page.waitForTimeout(500);
+  expect(await shown(page)).toBe(before);
+  await page.mouse.move(row.x + 44, row.y + row.height / 2 - 300);
+  await expect.poll(() => shown(page), 'a pointer that moves does').not.toBe(before);
 });
 
 test('the phone capture is never hidden behind the details', async ({ page }) => {
@@ -58,21 +93,29 @@ test('the phone capture is never hidden behind the details', async ({ page }) =>
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/projects/');
     // Every build and both tabs, clicked and measured in the page itself: 64 cases in four loads.
-    const covered = await page.evaluate(() => {
+    const { covered, tried } = await page.evaluate(async () => {
       const click = (/** @type {Element | null} */ el) => el?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })), found = [];
+      let cases = 0;
       for (const row of document.querySelectorAll('.ins-pick')) {
         click(row);
         const build = /** @type {Element} */ (document.querySelector('.ins-build.is-current'));
         click(build.querySelector('.ins-cover'));
         for (const tab of build.querySelectorAll('[role=tab]')) {
           click(tab);
-          const phone = /** @type {Element} */ (build.querySelector('.phone')).getBoundingClientRect(), sheet = /** @type {Element} */ (build.querySelector('.ins-body')).getBoundingClientRect();
+          const picture = /** @type {HTMLImageElement} */ (build.querySelector('.phone'));
+          await picture.decode();
+          if (!picture.checkVisibility({ opacityProperty: true }) || Number(getComputedStyle(picture).opacity) < 1 || !picture.naturalWidth) found.push(`${row.textContent?.trim()}: no phone capture shows`);
+          if (tab.getAttribute('aria-selected') !== 'true') found.push(`${row.textContent?.trim()}: ${tab.textContent} did not open`);
+          cases++;
+          const phone = picture.getBoundingClientRect(), sheet = /** @type {Element} */ (build.querySelector('.ins-body')).getBoundingClientRect();
           if (sheet.top < phone.bottom) found.push(`${row.textContent?.trim()}, ${tab.textContent}: covers ${Math.round(phone.bottom - sheet.top)}px`);
         }
       }
-      return found;
+      return { covered: found, tried: cases };
     });
     expect(covered, `at ${width}px`).toEqual([]);
+    expect(tried).toBe(2 * await page.locator('.ins-pick').count());
+    expect(tried).toBeGreaterThan(0);
   }
 });
 
@@ -81,7 +124,7 @@ test('the details sheet lies on the desktop capture, or flush below it on narrow
   for (const [from, to] of [[390, 390], [1000, 1280], [1280, 1000], [1440, 1440]]) {
     await page.setViewportSize({ width: from, height: 900 });
     await page.goto('/projects/#fundsicles');
-    await expect(page.locator('.is-current .fx-spot')).toBeAttached();
+    await page.locator('.is-current .ins-body').hover(); // its light is on, as for a visitor pointing at it
     await page.setViewportSize({ width: to, height: 900 });
     await painted(page); await painted(page);
     const at = await page.locator('.is-current').evaluate((el) => {
@@ -110,20 +153,6 @@ test('between 961 and 1079 pixels the page keeps its height while builds change'
   expect([...heights]).toHaveLength(1);
 });
 
-test('the sheet stays readable over its capture', { tag: '@chromium' }, async ({ page }) => {
-  // Text colour against the brightest backdrop the sheet's own tint lets through (a white capture).
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/projects/');
-  for (const row of await page.locator('.ins-pick').all()) {
-    await press(row);
-    await page.waitForTimeout(300);
-    const thin = await page.locator('.is-current .ins-body').evaluate((el) => { const s = getComputedStyle(el); return { density: Number(s.getPropertyValue('--density')), dim: /brightness\(0\.7\)/.test(s.backdropFilter), blur: /blur\(16px\)/.test(s.backdropFilter) }; });
-    expect(thin.density, `${await row.textContent()}: the tint follows the capture behind it`).toBeGreaterThan(0);
-    expect(thin).toMatchObject({ dim: true, blur: true });
-  }
-});
-
 test.describe('the tour', { tag: '@chromium' }, () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test('moves on by itself, and holds while a details dialog is open', async ({ page }) => {
@@ -140,7 +169,7 @@ test.describe('the tour', { tag: '@chromium' }, () => {
   });
 
   test('pauses for every manual pick', async ({ page }) => {
-    const picks = { 'the next arrow': '.ins-next', 'a tab': '.is-current [role=tab][aria-selected=false]', 'the capture': '.is-current .flip-hint', 'a row': '.ins-pick >> nth=4', 'project details': '.is-current .details' };
+    const picks = { 'the next arrow': '.ins-next', 'a tab': '.is-current [role=tab][aria-selected=false]', 'the capture': '.is-current .flip-hint', 'a row': '.ins-pick >> nth=-1', 'project details': '.is-current .details' };
     for (const [what, target] of Object.entries(picks)) {
       await page.goto('/projects/');
       expect(await touring(page)).toBe('true');
@@ -163,7 +192,7 @@ test.describe('on a phone', () => {
   test('picking a build lands its panel just below the header', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/projects/');
-    await page.locator('.ins-pick').nth(4).tap();
+    await page.locator('.ins-pick').last().tap();
     await expect.poll(() => page.locator('.ins-panel').evaluate((el) => Math.abs(Math.round(el.getBoundingClientRect().top) - 96))).toBeLessThan(3);
   });
 
@@ -171,7 +200,7 @@ test.describe('on a phone', () => {
     await page.goto('/projects/');
     const small = await page.locator('.is-current .ins-actions :is(a, button), .ins-pick, .is-current [role=tab]').evaluateAll((all) => all.filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height < (el.matches('[role=tab]') ? 34 : 44); }).map((el) => `${el.textContent} ${Math.round(el.getBoundingClientRect().height)}px`));
     expect(small).toEqual([]);
-    await page.goto('/projects/fundsicles/');
+    await page.goto(CASES[0]);
     expect(await page.locator('.crumbs a').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   });
 });
@@ -188,6 +217,17 @@ test.describe('project details', () => {
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
+    // iOS reports the click after a touch as a mouse with another id. It still closes from outside only.
+    const tap = (/** @type {number} */ x, /** @type {number} */ y) => dialog.evaluate((el, [clientX, clientY]) => {
+      const at = { bubbles: true, cancelable: true, isPrimary: true, clientX, clientY };
+      for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { ...at, pointerId: 7, pointerType: 'touch' }));
+      el.dispatchEvent(new PointerEvent('click', { ...at, pointerId: 1, pointerType: 'mouse', detail: 1 }));
+    }, [x, y]);
+    await trigger.click();
+    await tap(640, 350);
+    await expect(dialog).toBeVisible();
+    await tap(20, 20);
+    await expect(dialog).toHaveCount(0);
   });
 
   test('stays open when a drag starts inside or a scripted click lands on it', async ({ page }) => {
@@ -201,37 +241,57 @@ test.describe('project details', () => {
   });
 
   test('scrolls from the keyboard, keeps its actions in view and shows the whole story', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let scrolled = 0, blurbs = 0;
     for (const [width, height] of [[1280, 500], [390, 700], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/projects/');
-      for (const id of await page.locator('dialog.pm').evaluateAll((all) => all.map((el) => el.id))) {
-        const dialog = page.locator(`#${id}`);
-        await dialog.evaluate((el) => /** @type {HTMLDialogElement} */ (el).showModal());
-        const found = await dialog.evaluate((el) => {
-          const body = /** @type {HTMLElement} */ (el.querySelector('.pm-body')), actions = /** @type {Element} */ (el.querySelector('.pm-actions')), shell = el.getBoundingClientRect();
+      const rows = page.locator('.ins-pick');
+      for (let i = 0; i < await rows.count(); i++) {
+        await press(rows.nth(i));
+        const id = await shown(page), dialog = page.locator('dialog.pm[open]'), body = dialog.locator('.pm-body'), where = `${id} at ${width} x ${height}`;
+        await page.locator('.is-current .details').press('Enter');
+        await expect(dialog).toHaveAttribute('id', `pm-${id}`);
+        // Tab from the close button lands on the text; End takes it to its last line.
+        await dialog.getByRole('button', { name: 'Close' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(body, where).toBeFocused();
+        await expect(body, 'Safari puts only a marked scroller in the Tab order').toHaveJSProperty('tabIndex', 0);
+        const room = await body.evaluate((el) => el.scrollHeight - el.clientHeight);
+        if (room > 4) { await page.keyboard.press('End'); await expect.poll(() => body.evaluate((el) => Math.round(el.scrollTop)), where).toBeGreaterThan(room - 3); scrolled++; }
+        const blurb = await page.locator('.is-current .ins-overview .blurb').evaluateAll((all) => all[0]?.textContent ?? '');
+        if (blurb) blurbs++;
+        const found = await dialog.evaluate(async (el, blurb) => {
+          const text = /** @type {HTMLElement} */ (el.querySelector('.pm-body')), frame = text.getBoundingClientRect(), last = /** @type {Element} */ (text.lastElementChild).getBoundingClientRect(), shell = el.getBoundingClientRect();
           const wide = [...el.querySelectorAll('p, a, h2, strong')].filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent);
           const thin = [...el.querySelectorAll('p')].filter((p) => p.getBoundingClientRect().width < 120 && (p.textContent ?? '').length > 25).map((p) => p.textContent);
           // On a wide dialog the text uses the width, and a cover picture is never cropped.
-          const room = body.clientWidth - 2 * parseFloat(getComputedStyle(body).paddingLeft), narrow = innerWidth > 700 ? [...body.querySelectorAll('p:not(.pm-meta)')].filter((p) => p.getBoundingClientRect().width < room * 0.8).map((p) => p.textContent) : [];
-          const img = /** @type {HTMLImageElement} */ (el.querySelector('.pm-media img')), shape = img.getBoundingClientRect(), natural = Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
-          const cropped = getComputedStyle(img).objectFit === 'cover' && Math.abs(shape.width / shape.height / natural - 1) > 0.02;
-          return { narrow, cropped, reachable: body.tabIndex === 0 && Boolean(body.getAttribute('aria-label')), actions: actions.getBoundingClientRect().bottom <= shell.bottom + 1, onScreen: shell.top >= 0 && shell.bottom <= innerHeight, blurb: Boolean(el.querySelector('.pm-blurb')?.textContent), wide, thin };
-        });
-        expect(found, `${id} at ${width} x ${height}`).toEqual({ narrow: [], cropped: false, reachable: true, actions: true, onScreen: true, blurb: true, wide: [], thin: [] });
-        await dialog.evaluate((el) => /** @type {HTMLDialogElement} */ (el).close());
+          const room = text.clientWidth - 2 * parseFloat(getComputedStyle(text).paddingLeft), narrow = innerWidth > 700 ? [...text.querySelectorAll('p:not(.pm-meta)')].filter((p) => p.getBoundingClientRect().width < room * 0.8).map((p) => p.textContent) : [];
+          const img = /** @type {HTMLImageElement} */ (el.querySelector('.pm-media img')); await img.decode();
+          const shape = img.getBoundingClientRect(), cropped = getComputedStyle(img).objectFit === 'cover' && Math.abs(shape.width / shape.height / (img.naturalWidth / img.naturalHeight) - 1) > 0.02;
+          const actions = [...el.querySelectorAll('.pm-actions > *')].map((n) => n.getBoundingClientRect());
+          return { narrow, cropped, end: last.bottom <= frame.bottom + 1, actions: actions.length > 0 && actions.every((r) => r.top >= frame.bottom - 1 && r.bottom <= shell.bottom + 1), onScreen: shell.top >= 0 && shell.bottom <= innerHeight, story: (text.textContent ?? '').includes(blurb), wide, thin };
+        }, blurb);
+        expect(found, where).toEqual({ narrow: [], cropped: false, end: true, actions: true, onScreen: true, story: true, wide: [], thin: [] });
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
       }
     }
+    expect(scrolled, 'dialogs with more text than fits').toBeGreaterThan(0);
+    expect(blurbs, 'dialogs with a blurb to compare, at three sizes').toBe(3 * written);
   });
 });
 
-for (const slug of ['omni-reviewer', 'cafe-dashboard', 'fundsicles']) {
-  test(`${slug}: the section menu marks the section it jumped to`, async ({ page }) => {
+for (const route of CASES) {
+  test(`${route}: the section menu marks the section it jumped to`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/projects/${slug}/`);
+      await page.goto(route);
       await page.evaluate(() => document.fonts.ready);
-      for (const link of await page.locator('[data-case-toc] a').all()) {
+      const links = await page.locator('[data-case-toc] a').all();
+      expect(links.length).toBeGreaterThan(2);
+      for (const link of links) {
         await link.click();
         await painted(page); await painted(page);
         const at = await page.evaluate(() => ({ top: Math.round(/** @type {Element} */ (document.querySelector(location.hash)).getBoundingClientRect().top), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2 }));

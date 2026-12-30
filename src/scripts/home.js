@@ -1,10 +1,9 @@
 // Home (glass overhaul): the selected work rail (paddles and a 5s tour) and the process
 // rail that draws as the scope band scrolls in. Ported from the approved mock.
+// Under reduced motion or Save-Data the row does not play by itself (each step would also fetch a
+// capture) and the rail is fully drawn.
 import { $, $$, need, inside } from './dom.js';
-
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-// Save-Data: no autoplay (it would fetch every capture) and no scroll-drawn rail.
-const saveData = document.documentElement.classList.contains('save-data');
+import { still, onStill } from './space.js';
 
 // ---------- Selected work rail ----------
 // The row is endless: the script copies the tiles into a set before and a set after
@@ -54,7 +53,7 @@ if (rail && works) {
   const step = () => real[0].offsetWidth + 18;
   const setWidth = () => real[0].offsetLeft - before[0].offsetLeft;
   const base = () => real[0].offsetLeft + real[0].offsetWidth / 2 - rail.clientWidth / 2;
-  const behavior = () => (reduce.matches || saveData ? 'instant' : 'smooth');
+  const behavior = () => (still() ? 'instant' : 'smooth');
   // pos is the centred tile, counted from the first real tile. The copies before it
   // have negative positions, and the ones after it start at count. Once the
   // row has arrived and no finger is on it, a pos outside the real set shifts by one set
@@ -108,7 +107,7 @@ if (rail && works) {
   // hidden (WCAG 2.2.2); the glass button pauses or plays it; reduced motion and Save-Data
   // start it paused.
   const tourBtn = need('.rail-tour', works);
-  let playing = !reduce.matches && !saveData, holdPointer = false, holdFocus = works.contains(document.activeElement), onScreen = true, timer = 0;
+  let playing = !still(), holdPointer = false, holdFocus = works.contains(document.activeElement), onScreen = true, timer = 0;
   const running = () => playing && !holdPointer && !holdFocus && onScreen && !document.hidden;
   const restart = () => {
     clearTimeout(timer);
@@ -151,24 +150,23 @@ if (rail && works) {
   rail.addEventListener('keydown', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', ' '].includes(e.key)) setPlaying(false);
   });
-  reduce.addEventListener('change', () => { if (reduce.matches) setPlaying(false); });
+  onStill(() => { if (still()) setPlaying(false); });
 }
 
 // ---------- Process rail ----------
 // The line draws from Scope to Launch while the strip rises from 85% to 35% of the
 // viewport. Without this script, under reduced motion or Save-Data it stays fully drawn (--p: 1).
 const prail = $('.prail');
-if (prail && !reduce.matches && !saveData) {
+if (prail) {
   let queued = false;
   const syncRail = () => {
     queued = false;
-    // Reduced motion switched on mid-visit: the rail stays fully drawn from then on.
-    if (reduce.matches) { prail.style.removeProperty('--p'); return; }
+    if (still()) { prail.style.removeProperty('--p'); return; }
     const top = prail.getBoundingClientRect().top, vh = innerHeight;
     prail.style.setProperty('--p', Math.min(1, Math.max(0, (vh * 0.85 - top) / (vh * 0.5))).toFixed(3));
   };
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(syncRail); } }, { passive: true });
   addEventListener('resize', syncRail);
-  reduce.addEventListener('change', syncRail);
+  onStill(syncRail);
   syncRail();
 }

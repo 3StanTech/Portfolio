@@ -79,8 +79,8 @@ pricing, or live-client claims beyond what these sources support.
 
 ## Accessibility & Inclusion
 
-- **WCAG 2.1 AA** baseline. Contrast is verified on every text/background pair,
-  including the amber and steel accents and every text on glass, on the dark theme.
+- **WCAG 2.1 AA** baseline. The contrast of text is tested as drawn on every page, including the
+  amber and steel accents and text on glass, on the dark theme.
 - Full keyboard operability with visible `:focus-visible` states, a skip link, and
   semantic landmarks.
 - `prefers-reduced-motion` is honored for every animation (reveal, hover, the galaxy).

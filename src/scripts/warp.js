@@ -4,19 +4,24 @@
 // html.bh-cover before first paint, from a sessionStorage flag) and emerges from the centre
 // over content that is already loading. The first page of a visit plays the full fall-in
 // (streaks, a ring growing past the screen); links to Projects, Services, About and a case
-// study play the short warp. Both open the headline within a second of the page starting to load
-// (tests/speed.spec.js). It never locks input: the canvas takes no pointer events and any
+// study play the short warp. Both open the headline within a second of the page starting to load:
+// where the page itself came slowly, the arrival is shorter (tests/speed.spec.js). It never locks input: the canvas takes no pointer events and any
 // click, key, wheel or touch finishes the arrival. Luminance eases; no flash. Reduced motion
-// and Save-Data get a plain cut. If this script never runs, the cover lifts itself after 3 s.
+// and Save-Data get a plain cut. If this script has not run by 790 ms, the head script
+// lifts the cover and there is no arrival; a page that never comes gives this one back.
 import { targetOf } from './dom.js';
-import { clamp, easeOutCubic, easeInCubic, mulberry, rgb, color, still, context } from './space.js';
+import { clamp, easeOutCubic, easeInCubic, mulberry, rgb, color, still, onStill, context } from './space.js';
 
-const DUR = { full: 700, warp: 620, leave: 340, skip: 160 };
+const DUR = { full: 700, warp: 620, leave: 340, skip: 160, lost: 3000 };
+/** When an arrival is over at the latest, in ms from the start of the page's load. */
+const LANDED = 950;
 const TARGET = [/^\/(projects|services|about)\/$/, /^\/projects\/[^/]+\/$/];
 
 export function startWarp() {
   const root = document.documentElement;
-  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null;
+  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null, lost = 0, going = null;
+  // A leave is over: this page is back, or a new leave takes its place. Nothing of it may still act.
+  const forget = () => { clearTimeout(lost); lost = 0; going = null; try { sessionStorage.removeItem('bh-arrive'); } catch {} };
   const pal = { page: color('--page'), hot: rgb('--rim-4'), white: rgb('--rim-5'), amber: rgb('--rim-3'), steel: rgb('--steel-light-rgb'), streak: rgb('--meteor') };
   const rand = mulberry(9);
   const streaks = Array.from({ length: 110 }, () => ({ a: rand() * 6.283, r0: rand(), z: 0.3 + 0.7 * rand(), c: rand() > 0.85 ? pal.steel : rand() > 0.85 ? pal.amber : pal.streak }));
@@ -39,7 +44,7 @@ export function startWarp() {
     tick(performance.now());
   }
   function progress(now) {
-    if (run.skip) return run.skip.from + (1 - run.skip.from) * clamp((now - run.skip.at) / DUR.skip, 0, 1);
+    if (run.skip) return run.skip.from + (1 - run.skip.from) * clamp((now - run.skip.at) / Math.min(DUR.skip, run.t0 + run.dur - run.skip.at), 0, 1);
     return clamp((now - run.t0) / run.dur, 0, 1);
   }
   function tick(now) {
@@ -90,11 +95,13 @@ export function startWarp() {
   // ---------- Arrive ----------
   function arrive() {
     const mode = root.dataset.bhArrive;
-    try { sessionStorage.removeItem('bh-arrive'); sessionStorage.setItem('bh-visited', '1'); } catch {}
     if (!root.classList.contains('bh-cover')) return;
-    if (still()) { root.classList.remove('bh-cover'); return; }
+    ensure();
+    // An arrival too short to see is none: the page simply shows.
+    const left = LANDED - performance.now();
+    if (still() || left < DUR.skip) { root.classList.remove('bh-cover'); return; }
     const full = mode !== 'warp';
-    play('arrive', full, full ? DUR.full : DUR.warp, hide);
+    play('arrive', full, Math.min(left, full ? DUR.full : DUR.warp), hide);
     root.classList.remove('bh-cover'); // the canvas now covers (its first frame is black)
   }
 
@@ -105,23 +112,32 @@ export function startWarp() {
     const a = /** @type {HTMLAnchorElement | null | undefined} */ (targetOf(e)?.closest('a[href]'));
     if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     const url = new URL(a.href, location.href);
+    if (going) { hide(); forget(); } // only the last link counts, whether it plays a transition or not
     if (!isTarget(url) || still()) return;
     e.preventDefault();
     let gone = false;
-    const go = () => { if (gone) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; };
-    // A second input during the leave goes straight on.
-    addEventListener('pointerdown', go, { once: true, capture: true });
-    addEventListener('keydown', go, { once: true, capture: true });
+    const me = going = {};
+    // The page stays black until the next one shows; if that never happens (the visitor pressed
+    // Stop, or the connection dropped), this one comes back.
+    const go = () => { if (gone || going !== me) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
+    // A second input during the leave goes straight on; one on another link calls this leave off.
+    const hurry = (/** @type {Event} */ press) => {
+      const on = targetOf(press)?.closest('a[href]');
+      if (!on || on === a) go(); else if (going === me) { hide(); forget(); }
+    };
+    addEventListener('pointerdown', hurry, { once: true, capture: true });
+    addEventListener('keydown', hurry, { once: true, capture: true });
     play('leave', false, DUR.leave, go);
     setTimeout(go, DUR.leave + 400);
   });
-  // Reduced motion switched on mid-transition: an arrival ends at once; a leave goes straight on.
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
-    if (!e.matches || !run) return;
-    if (run.phase === 'arrive') hide(); else { const r = run; hide(); r.done?.(); }
+  // Stillness asked for mid-transition: an arrival ends at once; a leave goes straight on.
+  onStill(() => {
+    if (!still()) return;
+    const was = run; hide(); // also the black left after a leave, while the next page is on its way
+    if (was?.phase === 'leave') was.done(); else if (lost) forget();
   });
   // Back/forward cache: a restored page must not stay covered.
-  addEventListener('pageshow', (e) => { if (e.persisted) { root.classList.remove('bh-cover'); hide(); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { root.classList.remove('bh-cover'); hide(); forget(); } });
 
   return { arrive };
 }

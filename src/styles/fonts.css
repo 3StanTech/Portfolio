@@ -1,6 +1,6 @@
 /* The site's fonts, all self-hosted and OFL. The full Fontsource files come first; the two
-   first-screen faces are then declared again from small files that hold only the characters the
-   copy uses (npm run fonts). For a character in both, the browser takes the later rule, so the
+   first-screen faces are then declared again from small files that hold basic Latin and
+   the site's punctuation (npm run fonts). For a character in both, the browser takes the later rule, so the
    full files are fetched only by a page with a character outside the range. */
 @import '@fontsource-variable/geist';
 @import '@fontsource/geist-mono/latin-500.css';

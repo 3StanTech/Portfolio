@@ -3,8 +3,8 @@
 // clipboard feedback, scroll reveal and the Project details dialogs. Ported from the
 // approved mock's engine (glass-overhaul-mocks/shared/site.js boot()) with the review
 // switches removed. Everything here degrades to plain, working HTML without it.
-import { $, $$, need, targetOf, inside } from './dom.js';
-import { context, still } from './space.js';
+import { $, $$, byId, targetOf, inside } from './dom.js';
+import { context, still, onStill } from './space.js';
 import { startWarp } from './warp.js';
 
 const body = document.body;
@@ -16,10 +16,10 @@ const EMAIL = body.dataset.email || '';
 // lens code itself is fetched with the first one, so it never competes with the page's load.
 const lenses = new Map(), lensQueue = [], watched = new WeakSet();
 const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 60));
-let lensBusy = false;
+let lensBusy = false, lensGone = false;
 const lensStep = async () => {
   const lens = await import('../vendor/glasswork/lens.js').catch(() => null);
-  if (!lens) return; // the glass keeps its plain look
+  if (!lens) { lensGone = true; lensSeen?.disconnect(); lensQueue.length = 0; return; } // the glass keeps its plain look
   const el = lensQueue.shift();
   if (el && !lenses.has(el) && el.offsetWidth) {
     const small = el.offsetHeight < 60;
@@ -30,6 +30,7 @@ const lensStep = async () => {
 };
 // Browsers without IntersectionObserver keep the CSS glass (no lens).
 const lensSeen = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+  if (lensGone) return;
   for (const e of entries) if (e.isIntersecting) { lensSeen?.unobserve(e.target); lensQueue.push(e.target); }
   if (lensQueue.length && !lensBusy) { lensBusy = true; idle(lensStep, { timeout: 800 }); }
 }) : null;
@@ -37,7 +38,7 @@ const lensSeen = 'IntersectionObserver' in window ? new IntersectionObserver((en
 // glass renders exactly like the clear recipe, and a browser that adds it gets the refraction.
 /** @param {ParentNode} [scope] */
 export function mountLenses(scope = document) {
-  if (!lensSeen) return;
+  if (!lensSeen || lensGone) return;
   for (const el of $$('.glass', scope)) {
     if (watched.has(el) || el.dataset.lens === 'none') continue;
     watched.add(el); lensSeen.observe(el);
@@ -333,11 +334,15 @@ if (!still() && 'IntersectionObserver' in window) {
 }
 
 // ---------- Project details dialogs ----------
+// An animated picture has a still twin. Reduced motion picks it by its media query, which has no
+// counterpart for Save-Data, so there it is picked for every screen.
+const pickStills = () => { for (const twin of /** @type {HTMLSourceElement[]} */ ($$('source[data-still]'))) twin.media = still() ? 'all' : twin.dataset.still ?? ''; };
+pickStills(); onStill(pickStills);
 let lastTrigger = null;
 document.addEventListener('click', (e) => {
   const trigger = /** @type {HTMLElement | null | undefined} */ (targetOf(e)?.closest('[data-project-modal]'));
   if (!trigger) return;
-  const dialog = /** @type {HTMLDialogElement} */ (need(`#pm-${trigger.dataset.projectModal}`));
+  const dialog = /** @type {HTMLDialogElement} */ (byId(`pm-${trigger.dataset.projectModal}`));
   lastTrigger = trigger;
   dialog.showModal();
   requestAnimationFrame(() => mountLenses(dialog));
