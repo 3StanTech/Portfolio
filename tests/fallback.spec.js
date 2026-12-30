@@ -32,6 +32,32 @@ test.describe('without JavaScript', () => {
   }
 });
 
+test.describe('without JavaScript, on a phone', () => {
+  test.use({ ...PHONE, javaScriptEnabled: false });
+  test('Projects downloads only the pictures it shows', async ({ page }) => {
+    let bytes = 0;
+    page.on('response', async (response) => { if (response.request().resourceType() === 'image') bytes += Number(response.headers()['content-length'] ?? 0); });
+    await page.goto('/projects/', { waitUntil: 'networkidle' });
+    expect(await page.locator('.ins-build img:visible').count()).toBe(await page.locator('.ins-build').count());
+    expect(bytes, 'bytes of pictures').toBeGreaterThan(50_000);
+    expect(bytes, 'bytes of pictures').toBeLessThan(400_000);
+  });
+});
+
+test('between 961 and 1079 pixels the sheet has its final height before the script comes', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1400 });
+  const release = await hold(page, SCRIPT);
+  await page.goto('/projects/', { waitUntil: 'commit' });
+  const height = () => page.locator('.ins-panel').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  await page.locator('.ins-body:visible').waitFor();
+  const before = await height();
+  release();
+  await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+  await page.evaluate(() => document.fonts.ready);
+  await painted(page); await painted(page);
+  expect(Math.abs(await height() - before), 'pixels it grew by').toBeLessThanOrEqual(4);
+});
+
 test('blocked script files leave a page that works', async ({ page }) => {
   await page.route('**/_astro/*.js', (route) => route.abort());
   // The brightest pixel of the headline, as drawn: under the black cover there is none.
@@ -86,6 +112,63 @@ test('focus on a stand-in control moves to the real one when the script comes', 
     await expect(page.locator(to)).toHaveJSProperty('tagName', 'BUTTON');
     await page.unroute(SCRIPT);
   }
+});
+
+test.describe('a script that comes late leaves a visitor where they are', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the row of projects keeps the tile with focus, or the ones browsed to, on screen', async ({ page }) => {
+    for (const how of ['focus', 'scroll']) {
+      const release = await hold(page, SCRIPT);
+      await page.goto('/', { waitUntil: 'commit' });
+      const tile = page.locator('.rail > li:not([data-rail-copy])').nth(5);
+      await tile.waitFor();
+      if (how === 'focus') await tile.locator('a').focus();
+      else await tile.evaluate((li) => { li.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); const rail = /** @type {HTMLElement} */ (li.parentElement); rail.scrollTo({ left: rail.scrollLeft + li.getBoundingClientRect().left - 40, behavior: 'instant' }); });
+      await expect(tile, `${how}: before the script`).toBeInViewport({ ratio: 0.9 });
+      release();
+      await expect(page.locator('.works')).toHaveClass(/is-ready/);
+      await painted(page); await painted(page);
+      await expect(tile, `${how}: after it`).toBeInViewport({ ratio: 0.9 });
+      if (how === 'focus') await expect(tile.locator('a')).toBeFocused();
+      await page.unroute(SCRIPT);
+    }
+  });
+
+  test('a visitor who has moved on from a linked project is not pulled back to it', async ({ page }) => {
+    for (const late of [false, true]) {
+      const release = await hold(page, SCRIPT);
+      await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
+      await expect(page.locator('.ins-build#fundsicles')).toBeInViewport();
+      expect(await page.locator('.ins-build:visible').evaluateAll((all) => all.map((el) => el.id)), 'the linked project, before the script').toEqual(['fundsicles']);
+      const reading = page.locator('.closer .h2');
+      // With the wheel, as a visitor: until then the browser itself holds the page at the link.
+      await expect.poll(async () => { await page.mouse.wheel(0, 600); return reading.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }); }, { intervals: [250] }).toBe(true);
+      // Either the script comes now, or first the 3 s limit passes and every build is stacked.
+      if (late) await expect(page.locator('html')).not.toHaveClass(/js-wait/);
+      else { release(); await expect(page.locator('.ins')).toHaveClass(/is-ready/); }
+      await page.waitForTimeout(700); // a glide back, if any
+      await expect(reading, late ? 'after 3 s without it' : 'after the script').toBeInViewport();
+      release();
+      await page.unroute(SCRIPT);
+    }
+  });
+
+  test('a tier with keyboard focus stays open', async ({ page }) => {
+    const release = await hold(page, SCRIPT);
+    await page.goto('/services/', { waitUntil: 'commit' });
+    const tier = page.locator('.svc-tier').nth(1), quote = tier.locator('a.btn');
+    await quote.waitFor();
+    await page.keyboard.press('Tab');
+    await quote.focus();
+    release();
+    await expect(tier.locator('.rv-tog')).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => tier.locator('.dia').evaluate((el) => el.getBoundingClientRect().height > 20 && getComputedStyle(el).opacity === '1')).toBe(true);
+    await expect(quote).toBeFocused();
+    await page.locator('.isl').hover();
+    await quote.evaluate((el) => /** @type {HTMLElement} */ (el).blur());
+    await expect(tier.locator('.rv-tog'), 'and folds when focus leaves').toHaveAttribute('aria-expanded', 'false');
+  });
 });
 
 for (const [what, file] of [['sky', '**/_astro/sky.*.js'], ['lens', '**/_astro/lens.*.js']]) {

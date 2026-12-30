@@ -81,6 +81,7 @@ test('the accessibility scan reports a missing name, a missing alt, faint text a
 for (const route of ROUTES) {
   for (const width of [390, 1440]) {
     test(`${route} passes axe at ${width}px`, async ({ page }) => {
+      test.setTimeout(90_000); // up to eight scans of a large page
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
@@ -135,12 +136,12 @@ const faint = async (page, within = 'body') => {
         if (!hit || !(el.contains(hit) || hit.contains(el))) continue; // clipped away, or under something
         if (frames.some((f) => { const r = f.getBoundingClientRect(); return box.top < r.top - 1 || box.bottom > r.bottom + 1 || box.left < r.left - 1 || box.right > r.right + 1; })) continue;
         // Text fades by design where the page passes under the header and at a scroller's edges.
-        const near = (/** @type {Element} */ f) => { const r = f.getBoundingClientRect(), x = f.scrollWidth > f.clientWidth + 1, y = f.scrollHeight > f.clientHeight + 1; return (x && (box.left - r.left < 90 || r.right - box.right < 90)) || (y && (box.top - r.top < 30 || r.bottom - box.bottom < 30)); };
+        const near = (/** @type {Element} */ f) => { const r = f.getBoundingClientRect(), x = f.scrollWidth > f.clientWidth + 1, y = f.scrollHeight > f.clientHeight + 1; const item = el.closest('li, a')?.getBoundingClientRect(); return (x && item && (item.left < r.left - 1 || item.right > r.right + 1)) || (y && (box.top - r.top < 30 || r.bottom - box.bottom < 30)); };
         const fades = (scrollY > 0 && box.top < 130) || frames.some(near);
         found.push({ fades, words: words.slice(0, 40), rgb: [r, g, b], a: a * shows, needs: size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5, box: { x: box.x, y: box.y, w: box.width, h: box.height } });
       }
     }
-    document.head.insertAdjacentHTML('beforeend', '<style data-no-text>* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } svg :is(text, tspan) { fill: transparent !important; }</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style data-no-text>* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; transition: none !important; } svg :is(text, tspan) { fill: transparent !important; }</style>');
     return found;
   }, within);
   const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -225,6 +226,60 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
       expect(details.lines, `${name}: its details were read`).toBeGreaterThan(5);
       await page.keyboard.press('Escape');
     }
+  });
+
+  test('the controls that lie on a project picture', async ({ page }) => {
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/projects/');
+      await page.evaluate(() => { for (const img of document.querySelectorAll('.ins-cover img')) /** @type {HTMLImageElement} */ (img).loading = 'eager'; });
+      await page.waitForTimeout(800);
+      for (const row of await page.locator('.ins-pick').all()) {
+        await row.dispatchEvent('click', { detail: 1 });
+        await page.locator('.is-current .desk').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+        await page.locator('.ins-panel').evaluate((el) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 96, behavior: 'instant' }));
+        await painted(page);
+        const buttons = page.locator('.ins-ctl button, .is-current .flip-hint');
+        expect(await buttons.count()).toBe(4);
+        await page.addStyleTag({ content: '.ins-ctl svg, .flip-hint svg { visibility: hidden !important; }' });
+        for (const button of await buttons.all()) {
+          // White icons need 3:1 against the brightest of what is behind them (WCAG 1.4.11).
+          const { data } = await sharp(await button.screenshot()).extract({ left: 11, top: 11, width: 18, height: 18 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          const light = [];
+          for (let p = 0; p < data.length; p += 3) light.push([0, 1, 2].reduce((sum, c) => { const v = data[p + c] / 255; return sum + [0.2126, 0.7152, 0.0722][c] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0));
+          const back = light.sort((a, b) => a - b)[Math.floor(light.length * 0.95)];
+          expect(0.93 / (back + 0.05), `${await row.textContent()} at ${width}px, ${await button.getAttribute('aria-label') ?? 'flip'}`).toBeGreaterThan(3);
+        }
+      }
+    }
+  });
+
+  test('a button and a menu row while the glare passes over them', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/services/');
+    await page.waitForTimeout(1500);
+    /** Looks at ten moments of the sweep. @param {string} target */
+    const swept = async (target) => {
+      for (let step = 1; step <= 10; step++) {
+        const at = await page.locator(target).evaluate((el, share) => { const glare = el.getAnimations().find((a) => /** @type {any} */ (a).animationName === 'fx-glare'); if (!glare) return false; glare.pause(); glare.currentTime = share * 850; return true; }, step / 11);
+        expect(at, `the glare runs on ${await page.locator(target).textContent()}`).toBe(true);
+        await page.waitForTimeout(300); // the text is back from the last picture taken without it
+        const { found, lines } = await faint(page, target);
+        expect(lines).toBeGreaterThan(0);
+        expect(found, `${target}, ${step} of 10`).toEqual([]);
+      }
+    };
+    await page.locator('.svc-tier a.btn').first().evaluate((el) => { el.id = 'under-test'; el.scrollIntoView({ block: 'center', behavior: 'instant' }); });
+    await page.locator('#under-test').hover();
+    await page.waitForTimeout(700); // its tier has opened, which moved it
+    await page.locator('#under-test').hover();
+    await page.waitForTimeout(700); // the tint and the colour have changed
+    await swept('#under-test');
+    await page.getByRole('button', { name: 'check me out' }).press('Enter');
+    await page.waitForTimeout(900);
+    await page.locator('#contact-menu > a').first().evaluate((el) => { document.getElementById('under-test')?.removeAttribute('id'); el.id = 'under-test'; });
+    await swept('#under-test');
   });
 
   test('the contact menu over a page of text', async ({ page }) => {

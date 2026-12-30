@@ -90,10 +90,19 @@ const { resumeHref } = contact;
         };
         meter();
         if (line && line.addEventListener) line.addEventListener('change', meter);
+        // The headline's words blur in one after another (fx.css). On a page that was slow to its first
+        // frame they start that much further on, so the last is sharp within a second there too.
+        requestAnimationFrame(function first(now) {
+          if (!document.querySelector('[data-words]')) { if (document.readyState === 'loading') requestAnimationFrame(first); return; }
+          root.style.setProperty('--late', Math.max(0, Math.min(700, now - 60)) + 'ms');
+        });
         setTimeout(function () {
-          root.classList.remove('js-wait');
           const build = document.querySelector('.ins:not(.is-ready)') && document.getElementById(location.hash.slice(1));
-          if (build) build.scrollIntoView();
+          const box = build && build.getBoundingClientRect(), here = box && (!scrollY || (box.bottom > 0 && box.top < innerHeight));
+          root.classList.remove('js-wait');
+          // Not for a visitor who has read on; nor may the browser go there itself when it is done loading.
+          if (here) build.scrollIntoView();
+          else if (build) history.replaceState(history.state, '', location.pathname + location.search);
         }, 3000);
       })();
     </script>

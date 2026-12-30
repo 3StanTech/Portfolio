@@ -100,7 +100,8 @@ for (const ins of $$('[data-ins]')) {
     restart();
   };
 
-  const land = () => requestAnimationFrame(() => (stacked.matches ? panel : ins).scrollIntoView({ block: 'start', behavior: scrollBehavior() }));
+  let landed = -Infinity;
+  const land = () => requestAnimationFrame(() => { landed = performance.now(); (stacked.matches ? panel : ins).scrollIntoView({ block: 'start', behavior: scrollBehavior() }); });
   const pick = (i, { focus = false, scroll = false } = {}) => {
     setTour(false);
     select(i, { focus });
@@ -169,7 +170,11 @@ for (const ins of $$('[data-ins]')) {
   document.addEventListener('visibilitychange', restart);
   const dialogObserver = new MutationObserver(restart);
   for (const dialog of $$('dialog.pm')) dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-  onStill(() => { if (still()) setTour(false); });
+  onStill(() => {
+    if (!still()) return;
+    setTour(false);
+    if (performance.now() - landed < 1000) land(); // a glide under way ends at once
+  });
 
   // ---------- Deep links: /projects/#<slug> selects that build and stops the tour ----------
   const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === location.hash);
@@ -190,56 +195,23 @@ for (const ins of $$('[data-ins]')) {
   });
   addEventListener('resize', () => { placeLens(); placeTab(builds[cur]); });
 
-  // Measure only sheet content: inactive captures remain hidden and lazy. CSS consumes
-  // this reservation only in its mid-width below-capture mode (g4.css, 961 to 1079px), so
-  // measuring runs only there; the clone has no minimum height, so the previous
-  // reservation can never feed back into the next measurement.
-  const midWidth = matchMedia('(min-width: 961px) and (max-width: 1079px)');
-  let fontsReady = !document.fonts, measureQueued = false, measuredWidth = -1;
-  const measureSheets = () => {
-    measureQueued = false;
-    if (!fontsReady || !midWidth.matches) return;
-    const width = panel.getBoundingClientRect().width;
-    if (!width) return;
-    let tallest = 0;
-    for (const build of builds) {
-      const sheet = /** @type {HTMLElement} */ (need('.ins-body', build).cloneNode(true));
-      sheet.classList.remove('ins-swap');
-      sheet.inert = true;
-      sheet.setAttribute('aria-hidden', 'true');
-      for (const el of [sheet, ...$$('*', sheet)]) {
-        el.removeAttribute('id');
-        el.removeAttribute('aria-controls');
-        el.removeAttribute('aria-labelledby');
-        if (el.classList.contains('glass')) el.dataset.lens = 'none';
-      }
-      for (const media of $$('img, picture, iframe, video, audio, canvas', sheet)) media.remove();
-      Object.assign(sheet.style, { position: 'absolute', inset: '0 auto auto 0', width: width + 'px', height: 'auto', margin: '0', visibility: 'hidden', pointerEvents: 'none', animation: 'none', transition: 'none', transform: 'none', translate: 'none' });
-      sheet.style.setProperty('min-height', '0', 'important');
-      sheet.style.setProperty('max-height', 'none', 'important');
-      panel.append(sheet);
-      const panels = $$('[role="tabpanel"]', sheet), tabs = $$('[role="tab"]', sheet);
-      for (let i = 0; i < panels.length; i++) {
-        panels.forEach((p, k) => { p.hidden = k !== i; });
-        tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
-        tallest = Math.max(tallest, sheet.getBoundingClientRect().height);
-      }
-      sheet.remove();
-    }
-    measuredWidth = width;
-    panel.style.setProperty('--ins-sheet-min-height', Math.ceil(tallest) + 'px');
-  };
-  const queueMeasure = () => {
-    if (midWidth.matches && !measureQueued) { measureQueued = true; requestAnimationFrame(measureSheets); }
-  };
-  if ('ResizeObserver' in window) new ResizeObserver(() => {
-    if (panel.getBoundingClientRect().width !== measuredWidth) queueMeasure();
-  }).observe(panel);
-  midWidth.addEventListener('change', queueMeasure);
+  // The inline script in ProjectInspector.astro reserves the tallest sheet's height, once while the
+  // page is parsed; again here whenever the panel's width or the fonts change.
+  let measureQueued = false;
+  const queueMeasure = () => { if (!measureQueued) { measureQueued = true; requestAnimationFrame(() => { measureQueued = false; window.insReserve?.(); }); } };
+  if ('ResizeObserver' in window) {
+    let wide = panel.clientWidth;
+    new ResizeObserver(() => { if (panel.clientWidth !== wide) { wide = panel.clientWidth; queueMeasure(); } }).observe(panel);
+  }
 
   const focused = builds.findIndex(build => build.contains(document.activeElement));
+  const k = fromHash(), at = document.activeElement;
+  // A visitor who has scrolled on, or holds focus elsewhere, has left the linked build: stay with them.
+  const box = k >= 0 ? builds[k].getBoundingClientRect() : null;
+  const left = Boolean(box && scrollY > 0 && (box.bottom < 0 || box.top > innerHeight)) || Boolean(at && at !== document.body && !ins.contains(at));
+  // The browser goes to the address's fragment itself once this script has run, so it goes too.
+  if (left) history.replaceState(history.state, '', location.pathname + location.search);
   ins.classList.add('is-ready');
-  const k = fromHash();
   if (k >= 0) touring = false;
   select(focused >= 0 ? focused : Math.max(k, 0), { swap: false });
   if (focused >= 0) {
@@ -247,8 +219,7 @@ for (const ins of $$('[data-ins]')) {
     requestAnimationFrame(() => {
       if (target === document.activeElement) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
-  } else if (k >= 0 && (!holdFocus || picks[k] === document.activeElement)) land(); // also a row pressed before this script came
+  } else if (k >= 0 && !left && (!holdFocus || picks[k] === document.activeElement)) land(); // also a row pressed before this script came
   setTour(touring);
-  if (document.fonts) document.fonts.ready.then(() => { fontsReady = true; placeLens(); placeTab(builds[cur]); adaptAll(); queueMeasure(); });
-  else queueMeasure();
+  if (document.fonts) document.fonts.ready.then(() => { placeLens(); placeTab(builds[cur]); adaptAll(); queueMeasure(); });
 }

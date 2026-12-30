@@ -230,6 +230,25 @@ test.describe('project details', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('the picture that moves has a pause, and none where nothing moves', async ({ page }) => {
+    await page.goto('/projects/#bubu-workout');
+    await page.locator('.is-current .details').click();
+    const dialog = page.locator('dialog.pm[open]'), shows = () => dialog.locator('.pm-media img').evaluate((img) => /** @type {HTMLImageElement} */ (img).currentSrc);
+    const moving = await shows();
+    await dialog.getByRole('button', { name: 'Pause the animation' }).click();
+    await expect.poll(shows).toContain('still');
+    await dialog.getByRole('button', { name: 'Play the animation' }).click();
+    await expect.poll(shows).toBe(moving);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(shows).toContain('still');
+    await expect(dialog.getByRole('button', { name: /the animation/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/projects/#fundsicles');
+    await page.locator('.is-current .details').click();
+    await expect(dialog.getByRole('button', { name: /the animation/ })).toHaveCount(0);
+  });
+
   test('stays open when a drag starts inside or a scripted click lands on it', async ({ page }) => {
     await page.goto('/projects/');
     await page.locator('.is-current .details').click();

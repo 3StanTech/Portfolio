@@ -71,7 +71,7 @@ components:
   button-glass:
     class: ".btn.glass[data-kind=dark][data-tier=clear][data-pill]"
     textColor: "{colors.ink}"
-    hoverTextColor: "{colors.amber}"
+    hoverTextColor: "{colors.amber-soft}"
     rounded: "{rounded.pill}"
     minHeight: "48px"
     padding: "0 22px"
@@ -211,8 +211,8 @@ fills, shadows, the black hole's interior darkening) may be written inline as
   fill behind text (no amber buttons). Plain headings (Projects, 404, case studies) have none.
 - **AA on glass, measured.** Every text on glass is at least 4.5:1 (3:1 when large) against the brightest
   realistic backdrop (95th-percentile luminance behind each line); `tests/pages.spec.js` measures it
-  while scrolling every page, on every project, tab and dialog and in the contact menu, with motion off: the glare that sweeps a button or menu row
-  on hover is not part of it. Where a capture is bright,
+  while scrolling every page, on every project, tab and dialog and in the contact menu, and while
+  the glare passes a hovered button or menu row. White icons on a project picture keep 3:1. Where a capture is bright,
   the glass thickens (adaptive tint) rather than the text getting louder.
 
 ## 3. Typography
@@ -249,7 +249,8 @@ hover and focus for buttons). The approved exceptions are chosen in markup with 
 | `data-glass` | Where | Look |
 |---|---|---|
 | `smoke` | the island header bar and the contact menu | clear only over open sky, the hole and its rim; near-black smoked glass as soon as any text line, image or glass panel is behind it (geometric test in `site.js`) |
-| `thin` | the screenshot arrows and pause/play (Home rail, Projects Inspector) | thin clear glass with a hairline |
+| `thin` | the arrows and pause/play of Home's rail | thin clear glass with a hairline |
+| `shade` | the small controls that lie on a picture (the Inspector's arrows, pause/play and phone/desktop flip, the pause on an animated cover) | darker glass (56% of `--smoke`, 6px blur), so a white icon shows on any picture |
 | `frosted` | the About stack panel | frosted, blurred glass |
 | (`[data-adapt]`) | the Inspector card | lens glass with a constant 16px blur and dimming, whose tint rises over a bright capture |
 
@@ -345,7 +346,7 @@ centre: the full builds sit in the middle with equal slivers of their neighbours
 and the first build is the leftmost full tile at load. Once the row has arrived and no finger
 is on it, a position outside the real set shifts by exactly one set (identical pixels).
 Paddles never disable; presses during a move add up. The edge effect ("dim-led depth"): a wide
-eased mask fades the row's own edges (nothing is painted over the galaxy), and a tile dims and
+eased mask, never wider than the space left of the first whole tile (`--edge`, set by `home.js`), fades the row's own edges (nothing is painted over the galaxy), and a tile dims and
 settles back while it crosses either edge (scroll-linked; off under reduced motion and Save-Data).
 Without JavaScript the tiles stay a plain strip from the first one, with no paddles or tour button.
 
@@ -395,7 +396,7 @@ is the heading plus Résumé, GitHub and Facebook pills only.
 ### Project details dialog (`ProjectModal.astro`)
 Native `<dialog>` on `--sheet` with a blurred backdrop: capture, mono meta, title, blurb,
 summary, outcome, chips, and glass actions. An animated capture has a still twin (`coverStill` in the
-project's front matter), shown under reduced motion and Save-Data.
+project's front matter), shown under reduced motion and Save-Data, and a pause button that switches to it.
 Backdrop dismissal requires the same primary pointer gesture to start and finish outside
 the dialog, judged from the recorded press and release (not the click's pointer fields, which
 iOS reports as a mouse; a click with no press, `detail` 0, is ignored). A selection or drag that crosses its edge, or a cancelled gesture, keeps it open.
@@ -405,8 +406,8 @@ Escape and Close dismiss it and return focus to its visible trigger.
 
 The set is fixed (owner's saved settings, extended by the black-hole FX round, 2026-11-16):
 the glare (shimmer) on every clickable glass button and panel, the tech pills and the contact
-menu's items; amber hover; the play/pause morph; the Copied check; press feel; the cursor
-spotlight on glass panels; blur-up headline words with one amber sweep; depth tilt; the cursor
+menu's items; soft amber hover; the play/pause morph; the Copied check; press feel; the cursor
+spotlight on glass panels; blur-up headline words (further along on a page that was slow to its first frame) with one amber sweep; depth tilt; the cursor
 lens; stars twinkling (amplitude 1.25, rate ×2.2) with cross glints on 12% of near stars, at about a quarter strength across the sky and up to 70% around the cursor and scroll; occasional shooting stars (curving
 into the hole and flaring at the rim when it fills the screen, straight and tilted away when the
 screen is mostly sky); stars just outside a rim smeared toward it; the black hole's soft rim
@@ -478,5 +479,6 @@ What keeps it there, enforced by `npm run check:site`:
 - One script file per page, imported in `Base.astro`; the sky and the lens are fetched after it.
 - A page's HTML, fonts, script and the eager images a phone picks stay within 125 KB compressed, with
   and without AVIF.
-- Images below the first screen are lazy, except the first capture on Projects; the About portrait is
+- Pictures only a script can show (phone captures, dialog covers) sit in templates, so a visitor without
+  JavaScript does not download them. Images below the first screen are lazy, except the first capture on Projects; the About portrait is
   AVIF with a WebP fallback.

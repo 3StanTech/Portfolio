@@ -40,7 +40,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
 .icon { width: 18px; height: 18px; flex: none; }
 a.glass, button.glass { color: var(--ink); }
 /* Every button turns its label and icon amber on hover; Email me is glass like the rest. */
-:is(.btn, a.glass[data-pill], button.glass[data-pill]):not(:disabled):is(:hover, :focus-visible) { color: var(--amber); }
+:is(.btn, a.glass[data-pill], button.glass[data-pill]):not(:disabled):is(:hover, :focus-visible) { color: var(--amber-soft); } /* readable while the glare passes under it (fx.css) */
 
 /* ------------------------------ Island header ------------------------------ */
 .hdr { position: fixed; inset: 0 0 auto 0; z-index: 20; pointer-events: none; display: flex; justify-content: center; padding-top: 14px; }
@@ -162,7 +162,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 /* The row's edges: a tile dims and settles back while it crosses either edge (scroll-linked),
    over a wide eased fade (no straight-line start) that softens where the screen cuts it.
    The fade is a mask on the row itself, so nothing is painted over the galaxy. */
-.rail { --fade: clamp(48px, 12vw, 180px);
+.rail { --fade: min(clamp(48px, 12vw, 180px), var(--edge, var(--rail-pad))); /* never over a whole tile: home.js sets --edge */
   --fade-mask: linear-gradient(90deg,
     transparent 0, rgb(0 0 0 / .04) calc(var(--fade) * .12), rgb(0 0 0 / .14) calc(var(--fade) * .25),
     rgb(0 0 0 / .3) calc(var(--fade) * .38), rgb(0 0 0 / .5) calc(var(--fade) * .5), rgb(0 0 0 / .7) calc(var(--fade) * .62),
@@ -327,6 +327,11 @@ dialog.pm { margin: auto; padding: 0; width: 100%; max-width: min(640px, calc(10
 dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .pm-inner { position: relative; display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; }
 .pm-close.btn { position: absolute; top: 12px; right: 12px; z-index: 3; width: 44px; min-height: 44px; height: 44px; padding: 0; }
+.pm-media { position: relative; }
+.pm-play { --radius: 999; position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; color: var(--ink); cursor: pointer; }
+.pm-play svg { width: 18px; height: 18px; }
+.pm-play[aria-pressed='true'] .i-play, .pm-play[aria-pressed='false'] .i-pause, .save-data .pm-play { display: none; } /* nothing plays under Save-Data */
+@media (prefers-reduced-motion: reduce) { .pm-play { display: none; } }
 .pm-close svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .6)); }
 .pm-media { flex: 0 0 auto; max-height: 38vh; overflow: hidden; background: var(--stage); }
 .pm-media img { width: 100%; height: 100%; max-height: 38vh; object-fit: contain; object-position: center top; }
@@ -443,7 +448,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
   .ins-body { position: relative; inset: auto; width: auto; margin-top: 12px; }
 }
 @media (min-width: 961px) and (max-width: 1079px) {
-  .ins.is-ready .ins-body { min-height: var(--ins-sheet-min-height, 0px); align-content: start; }
+  :is(.js-wait .ins, .ins.is-ready) .ins-body { min-height: var(--ins-sheet-min-height, 0px); align-content: start; }
 }
 @media (max-width: 960px) {
   .bento { grid-template-columns: 1fr; }
@@ -586,14 +591,14 @@ html:not(.js-wait) .ins:not(.is-ready) .ins-actions .details { display: none; }
 /* While the script is on the way (html.js-wait, Base.astro): the finished layout with one build,
    the one the address names or else the first, and the controls that do nothing yet kept out of
    sight but in their place. */
-.js-wait .ins:not(.is-ready) .ins-build:not(:target):is(.ins-build + .ins-build, :has(~ :target)),
+.js-wait .ins:not(.is-ready) .ins-build:not(:target, .is-named):is(.ins-build + .ins-build, :has(~ :is(:target, .is-named))),
 .js-wait .ins:not(.is-ready) :is(.ins-overview, .fallback-heading, .ins-tabpanel + .ins-tabpanel) { display: none; }
 .js-wait .ins:not(.is-ready) :is(.ins-tabs, .details) { visibility: hidden; }
 dialog.pm .pm-blurb { color: var(--ink); font-weight: 600; }
 
 /* Only expose controls with a working interaction. */
 .contact:not(.is-ready), .isl-wrap:has(.contact.is-ready) .fallback-email,
-.ins.is-ready .fallback-heading, div.ins-cover :is(.flip-hint, .phone) { display: none; }
+.ins.is-ready .fallback-heading, div.ins-cover .flip-hint { display: none; }
 .ins:not(.is-loaded) .ins-cover[aria-pressed='false'] .phone { display: none; } /* until the page has loaded (projects.js) */
 div.ins-cover { cursor: default; }
 .fallback-email { display: inline-flex; align-items: center; padding: 0 10px; height: 44px;
