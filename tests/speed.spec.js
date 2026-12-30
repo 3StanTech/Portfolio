@@ -15,7 +15,8 @@ const watch = () => {
 };
 
 /** Notes when the headline can be read: the page opens under a black cover (fx.css), then under the
- *  animation's canvas (warp.js). Reading that canvas slows the page, so these are loads of their own. */
+ *  animation's canvas (warp.js). Reading that canvas slows the page, so these are loads of their own,
+ *  on a plain screen: CI has no graphics chip, and filling a sharp phone's canvas there takes 100 ms a frame. */
 const lookout = () => {
   const look = () => {
     const h1 = document.querySelector('h1'), r = h1?.getBoundingClientRect(), cv = /** @type {HTMLCanvasElement | null} */ (document.querySelector('.bh-warp'));
@@ -35,8 +36,8 @@ test.beforeAll(async ({ browser, baseURL }) => { const context = await browser.n
 
 for (const route of ROUTES) {
   test(`${route} loads in under a second`, async ({ browser, baseURL }) => {
-    const visit = async (/** @type {() => void} */ script) => {
-      const context = await browser.newContext({ ...PHONE, deviceScaleFactor: 3, baseURL }), page = await context.newPage(), cdp = await context.newCDPSession(page);
+    const visit = async (/** @type {() => void} */ script, sharpness = 3) => {
+      const context = await browser.newContext({ ...PHONE, deviceScaleFactor: sharpness, baseURL }), page = await context.newPage(), cdp = await context.newCDPSession(page);
       await cdp.send('Network.enable');
       await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 90_000 });
       // CI machines are about half as fast as a developer's, so they are slowed half as much.
@@ -54,7 +55,7 @@ for (const route of ROUTES) {
       await close();
     }
     for (let run = 0; run < 2; run++) {
-      const { page, close } = await visit(lookout);
+      const { page, close } = await visit(lookout, 1);
       await page.goto(route);
       took.headline.push(Number(await page.waitForFunction(() => /** @type {any} */ (window).headline).then((at) => at.jsonValue())));
       await close();
