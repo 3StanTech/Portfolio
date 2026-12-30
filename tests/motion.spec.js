@@ -279,14 +279,24 @@ test.describe('the page transition', () => {
     });
     await page.waitForTimeout(1500);
     expect(asked).toEqual(['/about/']);
-    // And with real presses, on two links of the open island.
-    asked.length = 0;
-    await page.goto('/');
-    await page.locator('.isl').hover();
-    const spots = await Promise.all(['Projects', 'About'].map(async (name) => { const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }); await link.hover(); return link.boundingBox(); }));
-    for (const spot of spots) if (spot) await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-    await page.waitForTimeout(1500);
-    expect(asked, 'with a mouse').toEqual(['/about/']);
+    // And with real presses on the open island: quick, held past the end of the fade, and on a link
+    // that plays no transition.
+    for (const [second, held] of /** @type {[string, number][]} */ ([['About', 0], ['About', 500], ['Tristan Dolfo, home', 0], ['Tristan Dolfo, home', 500]])) {
+      await page.goto('/services/');
+      await page.locator('.isl').hover();
+      const middle = async (/** @type {string} */ name) => { const box = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }).boundingBox(); if (!box) throw new Error(`No ${name}`); return /** @type {[number, number]} */ ([box.x + box.width / 2, box.y + box.height / 2]); };
+      await expect(page.locator('.isl')).toHaveAttribute('data-mode', 'expanded');
+      await page.waitForTimeout(700); // until it has grown
+      const from = await middle('Projects'), to = await middle(second);
+      asked.length = 0;
+      await page.mouse.click(...from);
+      await page.mouse.move(...to); await page.mouse.down();
+      if (held) await page.waitForTimeout(held);
+      await page.mouse.up();
+      await page.waitForTimeout(1200);
+      expect(asked, `${second}, held ${held} ms`).toEqual(second === 'About' ? ['/about/'] : []);
+      if (second !== 'About') expect(new URL(page.url()).pathname).toBe('/');
+    }
   });
 
   test('a press while the page opens shows it at once', async ({ page }) => {

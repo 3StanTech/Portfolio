@@ -112,16 +112,19 @@ export function startWarp() {
     const a = /** @type {HTMLAnchorElement | null | undefined} */ (targetOf(e)?.closest('a[href]'));
     if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     const url = new URL(a.href, location.href);
+    if (going) { hide(); forget(); } // only the last link counts, whether it plays a transition or not
     if (!isTarget(url) || still()) return;
     e.preventDefault();
-    forget();
     let gone = false;
     const me = going = {};
     // The page stays black until the next one shows; if that never happens (the visitor pressed
     // Stop, or the connection dropped), this one comes back.
     const go = () => { if (gone || going !== me) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
-    // A second input during the leave goes straight on, unless it is on another link: that one counts.
-    const hurry = (/** @type {Event} */ press) => { const on = targetOf(press)?.closest('a[href]'); if (!on || on === a) go(); };
+    // A second input during the leave goes straight on; one on another link calls this leave off.
+    const hurry = (/** @type {Event} */ press) => {
+      const on = targetOf(press)?.closest('a[href]');
+      if (!on || on === a) go(); else if (going === me) { hide(); forget(); }
+    };
     addEventListener('pointerdown', hurry, { once: true, capture: true });
     addEventListener('keydown', hurry, { once: true, capture: true });
     play('leave', false, DUR.leave, go);
