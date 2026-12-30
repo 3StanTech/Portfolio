@@ -69,7 +69,7 @@ function spot(el) {
 if (!still()) {
   for (const h1 of $$('[data-words]')) {
     const n = $$('.w', h1).length;
-    // The last word lands at 80ms + (n - 1) * 55ms + 760ms; the sweep starts as it settles, 60ms before.
+    // The last word lands at 80ms + (n - 1) * 55ms + 760ms; the sweep starts about then.
     setTimeout(() => sweep(h1), 80 + (n - 1) * 55 + 700);
   }
   $$('.rail-tour, .ins-tour').forEach(morph);

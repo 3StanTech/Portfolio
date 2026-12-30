@@ -11,7 +11,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   retries: 0,
-  expect: { timeout: 10_000 }, // the entry cover's own way out takes 3.3 s
+  expect: { timeout: 10_000 },
   workers: ci ? 4 : undefined,
   reporter: ci ? [['github'], ['list']] : 'line',
   use: { baseURL: `http://127.0.0.1:${port}` },

@@ -73,7 +73,6 @@ html.js [data-reveal] { opacity: 1; transform: none; }
 
 /* Page transition (warp.js). The arriving page starts covered (the inline head script in
    Base.astro) until the transition canvas takes over; neither takes pointer events, so the
-   page under them is live. Failsafe: if the script never runs, the cover lifts after 3 s. */
-html.bh-cover body::after { content: ''; position: fixed; inset: 0; z-index: 2147483000; background: var(--page); pointer-events: none; animation: bh-failsafe 300ms 3s forwards; }
-@keyframes bh-failsafe { to { opacity: 0; visibility: hidden; } }
+   page under them is live. */
+html.bh-cover body::after { content: ''; position: fixed; inset: 0; z-index: 2147483000; background: var(--page); pointer-events: none; }
 .bh-warp { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147483000; pointer-events: none; display: none; }

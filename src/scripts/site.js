@@ -30,6 +30,7 @@ const lensStep = async () => {
 };
 // Browsers without IntersectionObserver keep the CSS glass (no lens).
 const lensSeen = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+  if (lensGone) return;
   for (const e of entries) if (e.isIntersecting) { lensSeen?.unobserve(e.target); lensQueue.push(e.target); }
   if (lensQueue.length && !lensBusy) { lensBusy = true; idle(lensStep, { timeout: 800 }); }
 }) : null;

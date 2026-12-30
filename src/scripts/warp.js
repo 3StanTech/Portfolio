@@ -7,8 +7,8 @@
 // study play the short warp. Both open the headline within a second of the page starting to load:
 // where the page itself came slowly, the arrival is shorter (tests/speed.spec.js). It never locks input: the canvas takes no pointer events and any
 // click, key, wheel or touch finishes the arrival. Luminance eases; no flash. Reduced motion
-// and Save-Data get a plain cut. If this script has not run by 3 s, the cover lifts itself
-// and stays up; a page that never comes gives this one back.
+// and Save-Data get a plain cut. If this script has not run by 790 ms, the head script
+// lifts the cover and there is no arrival; a page that never comes gives this one back.
 import { targetOf } from './dom.js';
 import { clamp, easeOutCubic, easeInCubic, mulberry, rgb, color, still, onStill, context } from './space.js';
 
@@ -20,6 +20,8 @@ const TARGET = [/^\/(projects|services|about)\/$/, /^\/projects\/[^/]+\/$/];
 export function startWarp() {
   const root = document.documentElement;
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null, lost = 0;
+  // A leave is over: the next page showed, was given up on, or a new leave takes its place.
+  const forget = () => { clearTimeout(lost); lost = 0; try { sessionStorage.removeItem('bh-arrive'); } catch {} };
   const pal = { page: color('--page'), hot: rgb('--rim-4'), white: rgb('--rim-5'), amber: rgb('--rim-3'), steel: rgb('--steel-light-rgb'), streak: rgb('--meteor') };
   const rand = mulberry(9);
   const streaks = Array.from({ length: 110 }, () => ({ a: rand() * 6.283, r0: rand(), z: 0.3 + 0.7 * rand(), c: rand() > 0.85 ? pal.steel : rand() > 0.85 ? pal.amber : pal.streak }));
@@ -52,7 +54,7 @@ export function startWarp() {
     if (k >= 1) { const r = run; run = null; r.done?.(); return; }
     raf = requestAnimationFrame(tick);
   }
-  function hide() { run = null; clearTimeout(lost); cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = 'none'; }
+  function hide() { run = null; cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = 'none'; }
 
   // ---------- Drawing ----------
   function draw(k) {
@@ -95,11 +97,10 @@ export function startWarp() {
     const mode = root.dataset.bhArrive;
     try { sessionStorage.removeItem('bh-arrive'); sessionStorage.setItem('bh-visited', '1'); } catch {}
     if (!root.classList.contains('bh-cover')) return;
-    // Too late: the cover has begun to lift by itself (fx.css), so the visitor is reading.
-    const late = Number(getComputedStyle(document.body, '::after').opacity) < 1;
-    // Nor for an arrival too short to see: the page simply shows.
+    ensure();
+    // An arrival too short to see is none: the page simply shows.
     const left = LANDED - performance.now();
-    if (still() || late || left < DUR.skip) { root.classList.remove('bh-cover'); return; }
+    if (still() || left < DUR.skip) { root.classList.remove('bh-cover'); return; }
     const full = mode !== 'warp';
     play('arrive', full, Math.min(left, full ? DUR.full : DUR.warp), hide);
     root.classList.remove('bh-cover'); // the canvas now covers (its first frame is black)
@@ -114,10 +115,11 @@ export function startWarp() {
     const url = new URL(a.href, location.href);
     if (!isTarget(url) || still()) return;
     e.preventDefault();
+    forget();
     let gone = false;
     // The page stays black until the next one shows; if that never happens (the visitor pressed
     // Stop, or the connection dropped), this one comes back.
-    const go = () => { if (gone) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); try { sessionStorage.removeItem('bh-arrive'); } catch {} }, DUR.lost); };
+    const go = () => { if (gone) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
     // A second input during the leave goes straight on.
     addEventListener('pointerdown', go, { once: true, capture: true });
     addEventListener('keydown', go, { once: true, capture: true });
@@ -128,10 +130,10 @@ export function startWarp() {
   onStill(() => {
     if (!still()) return;
     const was = run; hide(); // also the black left after a leave, while the next page is on its way
-    if (was?.phase === 'leave') was.done();
+    if (was?.phase === 'leave') was.done(); else if (lost) forget();
   });
   // Back/forward cache: a restored page must not stay covered.
-  addEventListener('pageshow', (e) => { if (e.persisted) { root.classList.remove('bh-cover'); hide(); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { root.classList.remove('bh-cover'); hide(); forget(); } });
 
   return { arrive };
 }

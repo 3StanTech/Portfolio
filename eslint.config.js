@@ -27,7 +27,7 @@ const siteRules = [
   },
   { selector: `:not(${lookup}) > Literal[value=${hex}]`, message: inTokens },
   { selector: `Literal[value=${hue}], TemplateElement[value.raw=${hue}]`, message: inTokens },
-  { selector: ':matches(AssignmentExpression[left.property.name=/^(fillStyle|strokeStyle|shadowColor|color|background|backgroundColor|borderColor)$/], CallExpression[callee.property.name="addColorStop"]) > Literal[value=/^(?!(white|black|transparent)$)[a-z]+$/i]', message: inTokens },
+  { selector: ':matches(AssignmentExpression[left.property.name=/^(fillStyle|strokeStyle|shadowColor|color|background|backgroundColor|borderColor)$/], CallExpression[callee.property.name="addColorStop"]) > Literal[value=/^(?!(white|black|transparent|none|inherit|initial|unset|revert|currentcolor)$)[a-z]+$/i]', message: inTokens },
   {
     selector: "CallExpression[callee.object.name='window'][callee.property.name='open']",
     message: 'Use a real link, so it works without JavaScript and in every browser.',

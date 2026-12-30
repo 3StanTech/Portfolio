@@ -44,11 +44,15 @@ export const slopeAt = (x, w, { Rx, Ry }) => { const dx = (x - w / 2) / Rx, s = 
 const calm = '(prefers-reduced-motion: reduce)', reduce = matchMedia(calm), reduceNews = matchMedia(calm);
 const metered = () => Boolean(navigator.connection?.saveData);
 export const still = () => reduce.matches || metered();
-/** @param {() => void} change Runs whenever either setting may have changed. */
-export function onStill(change) {
-  reduceNews.addEventListener('change', change);
-  navigator.connection?.addEventListener?.('change', change);
-}
+/** @type {(() => void)[]} */
+const heard = [];
+let was = still();
+// The connection also reports changes of speed: only a new answer is news.
+const news = () => { if (still() !== was) { was = still(); for (const change of heard) change(); } };
+reduceNews.addEventListener('change', news);
+navigator.connection?.addEventListener?.('change', news);
+/** @param {() => void} change Runs whenever the answer of still() changes. */
+export function onStill(change) { heard.push(change); }
 
 // A canvas's 2D context. It is only ever missing for a canvas already used in another mode.
 /** @param {HTMLCanvasElement} cv @param {CanvasRenderingContext2DSettings} [settings] */

@@ -91,7 +91,7 @@ a.glass, button.glass { color: var(--ink); }
 .pop.open > :nth-child(2) { transition-delay: 30ms; } .pop.open > :nth-child(3) { transition-delay: 60ms; } .pop.open > :nth-child(4) { transition-delay: 90ms; } .pop.open > :nth-child(5) { transition-delay: 120ms; }
 .pop .two { display: grid; gap: 3px; padding-block: 8px; }
 .pop .two small { font-size: 13px; color: rgb(255 255 255 / .74); }
-.pop > *:hover, .pop > *:focus-visible { background-color: rgb(255 255 255 / .05); color: var(--amber); }
+.pop > *:hover, .pop > *:focus-visible { background-color: rgb(255 255 255 / .07); color: var(--amber-soft); } /* the plain amber is too faint over a bright capture */
 .pop > *:is(:hover, :focus-visible) small { color: color-mix(in srgb, var(--amber-light) 85%, transparent); }
 .pop svg { width: 17px; height: 17px; opacity: .8; }
 

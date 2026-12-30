@@ -83,7 +83,7 @@ components:
     class: ".pop.glass[data-glass=smoke][data-tier=regular]"
     rounded: "24px"
     glass: "clear over the sky, smoked over content"
-    hoverTextColor: "{colors.amber}"
+    hoverTextColor: "{colors.amber-soft}"
   kicker:
     class: ".mono.kicker"
     typography: "{typography.label}"
@@ -210,8 +210,8 @@ fills, shadows, the black hole's interior darkening) may be written inline as
 - **One warm accent.** Amber marks at most one word of a heading and the interactive state; never a
   fill behind text (no amber buttons). Plain headings (Projects, 404, case studies) have none.
 - **AA on glass, measured.** Every text on glass is at least 4.5:1 (3:1 when large) against the brightest
-  realistic backdrop (95th-percentile luminance under the glyphs); `tests/pages.spec.js` measures it
-  on every page, project, tab and dialog, with motion off: the glare that sweeps a button or menu row
+  realistic backdrop (95th-percentile luminance behind each line); `tests/pages.spec.js` measures it
+  while scrolling every page, on every project, tab and dialog and in the contact menu, with motion off: the glare that sweeps a button or menu row
   on hover is not part of it. Where a capture is bright,
   the glass thickens (adaptive tint) rather than the text getting louder.
 
@@ -418,9 +418,8 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   the page (340 ms) and the next page emerges from the centre (620 ms). Other links are a
   plain cut. It plays over a page that is already live: it takes no pointer events, and any
   click, key, wheel or touch finishes it. An arrival is over 0.95 s after the page began to load at
-  the latest, so on a slow phone it is shorter, and a page whose script comes later than 0.79 s
-  shows at once. If the script has not run after 3 s the cover fades out
-  (300 ms) and stays away; if the next page never comes, this one returns after 3 s.
+  the latest, so on a slow phone it is shorter, and where the script has not come by 0.79 s the
+  page shows without one. If the next page never comes, this one returns after 3 s.
 - Every ease in the sky and the hole is per unit of time, the same at 60 and 120Hz. Springs are `--spring` and `--spring-soft`
 (`material.css`).
 
@@ -432,7 +431,7 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   setting at load. Lens mounting does not read it: the refraction is static.
 - **Save-Data:** the same, also mid-visit; its styles hang on `.save-data`.
 - The hero is never hidden while fonts load (no intro wait). The transition's cover is the one
-  allowed cover: it never blocks input and lifts within 0.7 s of starting (failsafe after 3 s).
+  allowed cover: it never blocks input and is gone within 0.95 s.
 - **Tours:** pointer and focus holds, an offscreen surface and a hidden browser tab temporarily
   hold autoplay. An open Project details dialog also holds the Inspector tour; both dialog
   state changes and the timer callback check that hold. Manual browsing pauses until Play:

@@ -115,6 +115,20 @@ for (const [what, prepare, ask] of CALM) {
   });
 }
 
+test('a change of connection speed does not pause a tour the visitor started', async ({ page }) => {
+  const [, prepare] = CALM[1];
+  await prepare(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const route of ['/', '/projects/']) {
+    await page.goto(route);
+    await page.locator(tour).click();
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => { /** @type {any} */ (navigator).connection.dispatchEvent(new Event('change')); });
+    await painted(page);
+    await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'true');
+  }
+});
+
 test('under reduced motion the stars hold still while the page scrolls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/projects/');
@@ -231,22 +245,37 @@ test.describe('the page transition', () => {
       await ask(page, true);
       await painted(page);
       expect(await lid(page).isVisible()).toBe(false);
+      expect(await page.evaluate(() => sessionStorage.getItem('bh-arrive')), 'the next page opens plainly').toBe(null);
     });
   }
 
-  test('Save-Data switched on before the script comes stops the page as well', async ({ page }) => {
-    const [, prepare, ask] = CALM[1];
+  for (const [what, prepare, ask] of CALM) test(`${what} switched on before the script comes stops the page as well`, async ({ page }) => {
     await prepare(page);
+    // The page's own limit may not lift the cover first.
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => later(run, String(run).includes('bh-cover') ? 60_000 : ms)); });
     const release = await hold(page, SCRIPT);
     await page.goto('/', { waitUntil: 'commit' });
     await expect(page.locator('h1')).toBeAttached();
     await ask(page, true);
+    await painted(page);
     expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content), 'the cover is gone').toBe('none');
     release();
     await expect(page.locator('.contact')).toHaveClass(/is-ready/);
     await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'false');
     await painted(page);
     expect(await animating(page)).toEqual([]);
+  });
+
+  test('leaving again after a page that never came gets its full time', async ({ page }) => {
+    await visited(page);
+    await page.goto('/');
+    await page.route('**/projects/', (route) => route.fulfill({ status: 204 }));
+    await page.locator('.hire').click();
+    await page.waitForTimeout(2000);
+    await page.locator('.hire').dispatchEvent('click', { button: 0 });
+    await page.waitForTimeout(1900); // past the first one's 3 s, not the second's
+    await expect(lid(page), 'the first leave must not end the second').toBeVisible({ timeout: 1 });
+    await expect(lid(page)).toBeHidden();
   });
 
   test('a script that comes after the cover has lifted does not cover the page again', async ({ page }) => {
@@ -258,7 +287,7 @@ test.describe('the page transition', () => {
       requestAnimationFrame(look);
     });
     await page.goto('/', { waitUntil: 'commit' });
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').opacity), { message: 'the cover lifts by itself', timeout: 8000 }).toBe('0');
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').content), { message: 'the cover lifts by itself' }).toBe('none');
     release();
     await expect(page.locator('.contact')).toHaveClass(/is-ready/);
     await page.waitForTimeout(500);

@@ -110,16 +110,16 @@ for (const route of ROUTES) {
  *  3:1 when large), which axe cannot tell over a canvas, a picture or glass. The page is
  *  photographed with and without its text. Each line's colour is judged against the brightest
  *  twentieth of the pixels under it, and the line must really show in that colour: a fade or a
- *  cover over it would leave less of a difference between the two pictures. @param {Page} page @param {{ least: Map<string, number> }} [note] */
-const faint = async (page, note) => {
+ *  cover over it would leave less of a difference between the two pictures. @param {Page} page @param {string} [within] Only the text in here. */
+const faint = async (page, within = 'body') => {
   const before = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
-  const lines = await page.evaluate(() => {
+  const lines = await page.evaluate((within) => {
     const rgba = (/** @type {string} */ colour) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 1;
       const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true })); ctx.fillStyle = colour; ctx.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255];
     };
-    const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [], walker = document.createTreeWalker(/** @type {Element} */ (document.querySelector(within)), NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement, words = node.textContent?.trim();
       if (!el || !words || el.closest('script, style, [aria-hidden="true"], :disabled') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -142,7 +142,7 @@ const faint = async (page, note) => {
     }
     document.head.insertAdjacentHTML('beforeend', '<style data-no-text>* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } svg :is(text, tspan) { fill: transparent !important; }</style>');
     return found;
-  });
+  }, within);
   const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   await page.evaluate(() => document.querySelector('[data-no-text]')?.remove());
   const linear = (/** @type {number} */ c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -154,10 +154,12 @@ const faint = async (page, note) => {
     if (!under.length) continue;
     const back = under.sort((m, n) => light(m) - light(n))[Math.floor(under.length * 0.95)], text = rgb.map((c, i) => c * a + back[i] * (1 - a));
     const [hi, lo] = [light(text), light(back)].sort((m, n) => n - m), ratio = (hi + 0.05) / (lo + 0.05);
-    note?.least.set(words, Math.min(ratio, note.least.get(words) ?? Infinity));
     if (ratio < needs) found.push(`"${words}" has ${ratio.toFixed(2)}:1, needs ${needs}:1`);
     const due = Math.max(...text.map((c, i) => Math.abs(c - back[i]))), shows = change.sort((m, n) => m - n)[Math.floor(change.length * 0.995)];
-    if (!fades && shows < due * 0.6) found.push(`"${words}" shows at ${Math.round(100 * shows / due)}% of its colour`);
+    // Thin letters never quite reach their colour; under 85% something lies over them, and what is
+    // left must be enough by itself.
+    const share = Math.min(1, shows / due), seen = text.map((c, i) => back[i] + (c - back[i]) * share), [top, foot] = [light(seen), light(back)].sort((m, n) => n - m);
+    if (!fades && share < 0.85 && (top + 0.05) / (foot + 0.05) < needs) found.push(`"${words}" shows at ${Math.round(100 * share)}% of its colour`);
   }
   return { found, lines: lines.length, words: lines.map((line) => line.words) };
 };
@@ -170,6 +172,7 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div style="position: fixed; inset: 0 0 auto; z-index: 9; height: 200px; background: linear-gradient(#ddd, #ddd)"><p style="margin: 90px 20px 0; color: rgb(255 255 255)">White on a picture</p>
       <p style="position: absolute; top: 140px; left: 20px; background: rgb(0 0 0 / .2); color: rgb(255 255 255 / .9)">White on thin glass</p><p style="position: absolute; top: 10px; left: 20px; color: #000">Black on a picture</p>
       <p style="position: absolute; top: 40px; left: 20px; color: #000; mask-image: linear-gradient(rgb(0 0 0 / .3) 0 0)">Black behind a fade</p>
+      <p style="position: absolute; top: 60px; left: 20px; width: 200px; background: #000; color: rgb(153 153 153); mask-image: linear-gradient(rgb(0 0 0 / .7) 0 0)">Dimmed a little</p>
       <div style="position: absolute; top: 0; left: 400px; width: 300px; height: 190px; overflow-y: auto"><p style="margin: 80px 0 600px; color: #000; mask-image: linear-gradient(rgb(0 0 0 / .3) 0 0)">Faded in a scroller</p></div></div>`));
     const { found } = await faint(page);
     expect(found.map((line) => line.split('"')[1])).toEqual(expect.arrayContaining(['White on a picture', 'White on thin glass', 'Black behind a fade', 'Faded in a scroller']));
@@ -217,9 +220,9 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
         expect(lines).toBeGreaterThan(10);
       }
       await page.locator('.is-current .details').press('Enter');
-      const details = await faint(page);
+      const details = await faint(page, 'dialog[open]');
       expect(details.found, `${name}, details`).toEqual([]);
-      expect(details.words.some((words) => name?.startsWith(words.slice(0, 8))), `${name}: its details were read`).toBe(true);
+      expect(details.lines, `${name}: its details were read`).toBeGreaterThan(5);
       await page.keyboard.press('Escape');
     }
   });
@@ -235,6 +238,22 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
       const { found, words } = await faint(page);
       expect(found, route).toEqual([]);
       expect(words, 'rows read in the menu').toEqual(expect.arrayContaining(['Email me', 'Copy email address']));
+    }
+    // A narrow screen, where the menu lies over a project's picture: each row in turn, highlighted.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/projects/#fundsicles');
+    const picture = page.locator('.is-current .desk');
+    await picture.evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+    await picture.evaluate((img) => scrollTo({ top: img.getBoundingClientRect().top + scrollY - 90, behavior: 'instant' }));
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'check me out' }).press('Enter');
+    const rows = await page.locator('#contact-menu > *').count();
+    for (let i = 0; i < rows; i++) {
+      await painted(page); await painted(page);
+      const { found, lines } = await faint(page, '#contact-menu');
+      expect(found, `row ${i + 1} over a bright picture`).toEqual([]);
+      expect(lines).toBeGreaterThanOrEqual(rows);
+      await page.keyboard.press('ArrowDown');
     }
   });
 });

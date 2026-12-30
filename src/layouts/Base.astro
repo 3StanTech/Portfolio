@@ -86,7 +86,7 @@ const { resumeHref } = contact;
         const line = navigator.connection;
         const meter = function () {
           root.classList.toggle('save-data', !!(line && line.saveData));
-          if (line && line.saveData) root.classList.remove('bh-cover'); // its own way out is an animation
+          if (line && line.saveData) root.classList.remove('bh-cover');
         };
         meter();
         if (line && line.addEventListener) line.addEventListener('change', meter);
@@ -100,13 +100,18 @@ const { resumeHref } = contact;
     <script is:inline>
       // The page transition's cover (warp.js): the first page of a visit, and a page reached by
       // the short warp, start black before first paint so the arrival can emerge over them.
-      // Never under reduced motion or Save-Data; storage may throw (private modes), so guarded.
+      // An arrival is over by 950 ms and needs 160 of them (warp.js): if its script has not come by
+      // 790 ms, the page simply shows. Never under reduced motion or Save-Data; storage may throw
+      // (private modes), so guarded.
       (function () {
         try {
           const d = document.documentElement, s = sessionStorage, c = navigator.connection;
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches || (c && c.saveData)) return;
+          const reduce = matchMedia('(prefers-reduced-motion: reduce)'), lift = function () { d.classList.remove('bh-cover'); };
+          if (reduce.matches || (c && c.saveData)) return;
           const a = s.getItem('bh-arrive');
           if (a || !s.getItem('bh-visited')) { d.classList.add('bh-cover'); d.setAttribute('data-bh-arrive', a ? 'warp' : 'full'); }
+          setTimeout(lift, Math.max(0, 790 - performance.now()));
+          reduce.addEventListener('change', lift);
         } catch (e) {}
       })();
     </script>

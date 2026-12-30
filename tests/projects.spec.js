@@ -1,7 +1,11 @@
 // The Projects Inspector, its details dialogs and the case-study section menu.
+import { readFileSync, readdirSync } from 'node:fs';
 import { CASES, PHONE, built, test, expect, visited, painted } from './site.js';
 
 test.beforeEach(({ page }) => visited(page));
+const entries = new URL('../src/content/projects/', import.meta.url);
+/** How many projects have a blurb. */
+const written = readdirSync(entries).filter((file) => /^blurb: *\S/m.test(readFileSync(new URL(file, entries), 'utf8'))).length;
 /** @typedef {import('@playwright/test').Page} Page */
 const shown = (/** @type {Page} */ page) => page.locator('.ins-build.is-current').getAttribute('id');
 /** A click with the mouse, without moving the pointer there (hovering a row selects it too). */
@@ -274,7 +278,7 @@ test.describe('project details', () => {
       }
     }
     expect(scrolled, 'dialogs with more text than fits').toBeGreaterThan(0);
-    expect(blurbs, 'dialogs with a blurb to compare').toBeGreaterThan(0);
+    expect(blurbs, 'dialogs with a blurb to compare, at three sizes').toBe(3 * written);
   });
 });
 

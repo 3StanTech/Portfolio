@@ -87,7 +87,7 @@ for (const { file, url, html, dom } of pages) {
       if (!/opens in new tab\)$/.test(label)) fail(file, `link "${label}" opens a new tab without saying so`);
       if (!a.getAttribute('rel')?.includes('noopener')) fail(file, `link "${label}" needs rel="noopener"`);
     }
-    if (to.protocol === 'mailto:' && (decodeURIComponent(to.pathname) !== contact.email || ['to', 'cc', 'bcc'].some((name) => to.searchParams.has(name)))) fail(file, `${href} is not the contact address`);
+    if (to.protocol === 'mailto:' && (decodeURIComponent(to.pathname) !== contact.email || [...to.searchParams.keys()].some((name) => /^(to|cc|bcc)$/i.test(name)))) fail(file, `${href} is not the contact address`);
     if (to.protocol === 'tel:' && href !== contact.phoneHref) fail(file, `${href} is not the contact number`);
     if (!['https:', 'mailto:', 'tel:'].includes(to.protocol)) fail(file, `${href} is not https`);
     if (to.origin !== origin) continue;
@@ -127,7 +127,10 @@ for (const { file, url, html, dom } of pages) {
     if (from.getAttribute('media')) throw new Error(`The weight check cannot tell when a phone takes media="${from.getAttribute('media')}"`);
     return picked(from, from.getAttribute('sizes') ?? img.getAttribute('sizes') ?? '');
   });
-  const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s))) || (/geist-latin-ext.*woff2$/.test(f) && /[^\s\x20-\x7e\u00b7\u00c9\u00e9\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/.test(text(dom.querySelector('body') ?? dom))));
+  const rare = text(dom.querySelector('body') ?? dom).replace(/[\s\x20-\x7e\u00b7\u00c9\u00e9\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/g, '');
+  const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s)))
+    // The full files, for characters the small ones leave out: accents are in the first, signs like the peso in the second.
+    || (/geist-latin-wght.*woff2$/.test(f) && /[\u00a1-\u00ff]/.test(rare)) || (/geist-latin-ext.*woff2$/.test(f) && /[^\u0000-\u00ff]/.test(rare)));
   for (const avif of [true, false]) {
     const weight = gzipSync(html).length + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
     if (process.env.WEIGHTS) console.log(file, avif ? 'avif' : 'no avif', weight);
@@ -217,7 +220,7 @@ const everywhere = markup + css + files('src/content').map(read).join('\n') + re
 const names = files('src/assets').map((f) => basename(f));
 for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) fail(`src/assets: ${name}`, 'is the name of two files, so one could go unused unseen');
 for (const file of files('src/assets')) if (!everywhere.includes(basename(file))) fail(file, 'is not used anywhere');
-for (const file of files('public')) if (!(everywhere + css + vendor).includes(file.slice('public/'.length))) fail(file, 'is not used anywhere');
+for (const file of files('public')) if (!new RegExp(`[/"'(]${file.slice('public/'.length).replaceAll('.', '\\.')}`).test(everywhere + css + vendor)) fail(file, 'is not used anywhere');
 if (!readFileSync(join(root, 'Tristan_Dolfo_Resume.pdf')).equals(readFileSync(join(root, 'public/Tristan_Dolfo_Resume.pdf')))) fail('public/Tristan_Dolfo_Resume.pdf', 'differs from the copy at the root: run `npm run resume`');
 
 const page = css.match(/--page:\s*([^;]+);/)?.[1];
@@ -251,7 +254,7 @@ if (headers.netlify !== headers.vercel) fail('vercel.json', `sends other headers
 // (trailingSlash), so its sources end in one.
 if (vercel.trailingSlash !== true || vercel.cleanUrls !== true) fail('vercel.json', 'needs cleanUrls and trailingSlash, or its addresses differ from netlify.toml');
 const missing = netlify.redirects.at(-1);
-if (JSON.stringify(missing) !== JSON.stringify({ from: '/*', to: '/404.html', status: 404 })) fail('netlify.toml', 'its last redirect must send /* to /404.html with status 404, and nothing else');
+if (missing?.from !== '/*' || missing.to !== '/404.html' || missing.status !== 404 || Object.keys(missing).length > 3) fail('netlify.toml', 'its last redirect must send /* to /404.html with status 404, and nothing else');
 const moves = {
   netlify: netlify.redirects.slice(0, -1).map((/** @type {any} */ { from, to, status = 301, ...more }) => `${from}/ > ${to} ${status}${Object.keys(more).length ? ` ${JSON.stringify(more)}` : ''}`),
   vercel: vercel.redirects.map((/** @type {any} */ { source, destination, permanent, statusCode, ...more }) => `${source} > ${destination} ${statusCode ?? (permanent ? 301 : 302)}${Object.keys(more).length ? ` ${JSON.stringify(more)}` : ''}`),
