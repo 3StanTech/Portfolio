@@ -272,6 +272,8 @@ test.describe('the page transition', () => {
     /** @type {string[]} */
     const asked = [];
     await page.route(/\/(projects|about)\/$/, (route) => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 204 }); });
+    // The home page answers slowly, so the first link has time to act wrongly.
+    await page.route(/:\d+\/$/, async (route) => { await new Promise((done) => setTimeout(done, 1000)); await route.continue(); });
     // Clicked without a press, as assistive software does; pressed quickly; held past the end of the
     // fade; and a second link that plays no transition. Timed in the page, by the clock the fade uses.
     for (const [second, press, held] of /** @type {[string, boolean, number][]} */ ([['/about/', false, 0], ['/about/', true, 0], ['/about/', true, 500], ['/', false, 0], ['/', true, 500]])) {
