@@ -275,17 +275,16 @@ test.describe('the page transition', () => {
     // The home page answers slowly, so the first link has time to act wrongly.
     await page.route(/:\d+\/$/, async (route) => { await new Promise((done) => setTimeout(done, 1000)); await route.continue(); });
     // Clicked without a press, as assistive software does; pressed quickly; held past the end of the
-    // fade; and a second link that plays no transition. Timed in the page, by the clock the fade uses.
+    // fade; and a second link that plays no transition. Done inside the page, in one go, so a busy machine cannot let the fade end first.
     for (const [second, press, held] of /** @type {[string, boolean, number][]} */ ([['/about/', false, 0], ['/about/', true, 0], ['/about/', true, 500], ['/', false, 0], ['/', true, 500]])) {
       await page.goto('/services/');
       asked.length = 0;
       await page.evaluate(async ([to, pressed, ms]) => {
         const wait = (/** @type {number} */ time) => new Promise((done) => setTimeout(done, time)), link = (/** @type {string} */ href) => /** @type {HTMLElement} */ (document.querySelector(`.hdr nav a[href="${href}"]`));
         link('/projects/').click();
-        await wait(60);
         if (pressed) link(String(to)).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }));
         if (ms) await wait(Number(ms));
-        setTimeout(() => link(String(to)).click()); // after this answer: the click may leave the page
+        link(String(to)).click();
       }, /** @type {[string, boolean, number]} */ ([second, press, held]));
       const what = `${second} ${press ? `pressed for ${held} ms` : 'clicked'}`;
       if (second === '/') await expect(page, what).toHaveURL(/:\d+\/$/); else await expect.poll(() => asked.length, what).toBeGreaterThan(0);
