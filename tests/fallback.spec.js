@@ -147,7 +147,7 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
   const top = (el) => el.evaluate((node) => Math.round(node.getBoundingClientRect().top));
   for (const [where, size] of /** @type {const} */ ([['a phone', { width: 390, height: 844 }], ['a desktop', { width: 1280, height: 800 }]])) {
     for (const late of [false, true]) {
-      test(`a visitor who reads on from a linked project keeps their place, on ${where}${late ? ', 3 s without the script' : ''}`, async ({ page }) => {
+      test(`a visitor who reads on from a linked project keeps their place, on ${where}${late ? ', 3 s without the script' : ''}`, async ({ page, browserName }) => {
         await page.setViewportSize(size);
         const release = await hold(page, SCRIPT);
         // The 3 s limit passes when the test says so, not when a busy machine is slow.
@@ -159,7 +159,7 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
         await expect(wait, 'the script is still on its way').toHaveCount(1);
         expect(await page.locator('.ins-build:visible').evaluateAll((all) => all.map((el) => el.id)), 'the linked project, before the script').toEqual(['fundsicles']);
         // Down to the end of the project's sheet, part of the project still on screen.
-        await expect.poll(async () => { await page.mouse.wheel(0, 120); return build.evaluate((el) => el.getBoundingClientRect().bottom < innerHeight * 0.7); }, { intervals: [100] }).toBe(true);
+        await expect.poll(async () => { if (browserName === 'webkit') await page.evaluate(() => scrollBy({ top: 120, behavior: 'instant' })); /* its wheel can turn seconds later */ else await page.mouse.wheel(0, 120); return build.evaluate((el) => el.getBoundingClientRect().bottom < innerHeight * 0.7); }, { intervals: [100] }).toBe(true);
         // Until the last turn of the wheel has been drawn.
         await page.evaluate(() => new Promise((done) => { let last = -1, since = 0; const timer = setInterval(() => { if (scrollY !== last) { last = scrollY; since = performance.now(); } else if (performance.now() - since > 400) { clearInterval(timer); done(undefined); } }, 50); }));
         const actions = build.locator('.ins-actions'), before = await top(actions), start = await top(build);
@@ -183,13 +183,13 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
     }
   }
 
-  test('3 s without the script do not move a visitor reading the list of projects', async ({ page }) => {
+  test('3 s without the script do not move a visitor reading the list of projects', async ({ page, browserName }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const release = await hold(page, SCRIPT);
     await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
     await page.locator('.ins-build#fundsicles').waitFor();
     const row = page.locator('.ins-pick').nth(1);
-    await expect.poll(async () => { await page.mouse.wheel(0, 60); return page.evaluate(() => scrollY); }).toBeGreaterThan(50);
+    await expect.poll(async () => { if (browserName === 'webkit') await page.evaluate(() => scrollBy({ top: 60, behavior: 'instant' })); else await page.mouse.wheel(0, 60); return page.evaluate(() => scrollY); }).toBeGreaterThan(50);
     await page.waitForTimeout(400);
     const before = await top(row);
     await expect(page.locator('html.js-wait')).toHaveCount(0);
