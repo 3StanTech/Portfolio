@@ -18,8 +18,8 @@
 /* Glare (the shimmer): a 0.85s sweep, then a 1s rest, on every clickable glass button and
    panel, the tech pills and the contact menu's items. The lens glass has no sheen of its own,
    so the band is the only background image. */
-:root:not(.save-data) :is(.btn.glass, a.glass[data-pill], button.glass[data-pill], .tile.glass, .works-head .hire, .tech .pill, .pop > *):not(:disabled):is(:hover, :focus-visible) {
-  background-image: linear-gradient(105deg, transparent 38%, rgb(var(--glare) / .06) 43%, rgb(var(--glare) / .2) 49%, rgb(var(--glare) / .06) 55%, transparent 61%);
+:root:not(.save-data) :is(.btn.glass, a.glass[data-pill], button.glass[data-pill], .tile.glass, .works-head .hire, .tech .pill, .pop > *):not(:disabled, [data-glass='shade']):is(:hover, :focus-visible) {
+  background-image: linear-gradient(105deg, transparent 38%, rgb(var(--glare) / .06) 43%, rgb(var(--glare) / var(--peak, .2)) 49%, rgb(var(--glare) / .06) 55%, transparent 61%);
   background-size: 260% 100%; background-repeat: no-repeat;
   animation: fx-glare 1.85s cubic-bezier(.65, 0, .35, 1) infinite; }
 @keyframes fx-glare { 0% { background-position: 130% 0; } 46%, 100% { background-position: -30% 0; } }

@@ -35,12 +35,17 @@ test.describe('without JavaScript', () => {
 test.describe('without JavaScript, on a phone', () => {
   test.use({ ...PHONE, javaScriptEnabled: false });
   test('Projects downloads only the pictures it shows', async ({ page }) => {
-    let bytes = 0;
-    page.on('response', async (response) => { if (response.request().resourceType() === 'image') bytes += Number(response.headers()['content-length'] ?? 0); });
+    /** @type {string[]} */
+    const asked = [];
+    page.on('request', (request) => { if (request.resourceType() === 'image') asked.push(new URL(request.url()).pathname); });
     await page.goto('/projects/', { waitUntil: 'networkidle' });
     expect(await page.locator('.ins-build img:visible').count()).toBe(await page.locator('.ins-build').count());
-    expect(bytes, 'bytes of pictures').toBeGreaterThan(50_000);
-    expect(bytes, 'bytes of pictures').toBeLessThan(400_000);
+    const project = await page.locator('.ins-build img:visible').evaluateAll((all) => all.map((img) => new URL(/** @type {HTMLImageElement} */ (img).currentSrc).pathname));
+    const rest = await page.locator('img:visible').evaluateAll((all) => all.map((img) => new URL(/** @type {HTMLImageElement} */ (img).currentSrc).pathname));
+    expect(asked).toEqual(expect.arrayContaining(project));
+    // By picture, not by file: a browser may take another size of one it shows.
+    const picture = (/** @type {string} */ file) => file.split('.')[0], shown = rest.map(picture);
+    expect(asked.filter((file) => file.startsWith('/_astro/') && !shown.includes(picture(file))), 'pictures fetched but not shown').toEqual([]);
   });
 });
 
@@ -50,6 +55,8 @@ test('between 961 and 1079 pixels the sheet has its final height before the scri
   await page.goto('/projects/', { waitUntil: 'commit' });
   const height = () => page.locator('.ins-panel').evaluate((el) => Math.round(el.getBoundingClientRect().height));
   await page.locator('.ins-body:visible').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await painted(page);
   const before = await height();
   release();
   await expect(page.locator('.ins')).toHaveClass(/is-ready/);
@@ -118,41 +125,62 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('the row of projects keeps the tile with focus, or the ones browsed to, on screen', async ({ page }) => {
-    for (const how of ['focus', 'scroll']) {
+    for (const [how, width, which] of /** @type {[string, number, number][]} */ ([['focus', 1280, 5], ['focus', 768, 1], ['focus', 1000, 1], ['scroll', 1280, 5]])) {
+      await page.setViewportSize({ width, height: 800 });
       const release = await hold(page, SCRIPT);
       await page.goto('/', { waitUntil: 'commit' });
-      const tile = page.locator('.rail > li:not([data-rail-copy])').nth(5);
+      const tile = page.locator('.rail > li:not([data-rail-copy])').nth(which);
       await tile.waitFor();
       if (how === 'focus') await tile.locator('a').focus();
       else await tile.evaluate((li) => { li.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); const rail = /** @type {HTMLElement} */ (li.parentElement); rail.scrollTo({ left: rail.scrollLeft + li.getBoundingClientRect().left - 40, behavior: 'instant' }); });
-      await expect(tile, `${how}: before the script`).toBeInViewport({ ratio: 0.9 });
+      await expect(tile, `${how} at ${width}px: before the script`).toBeInViewport({ ratio: 0.9 });
       release();
       await expect(page.locator('.works')).toHaveClass(/is-ready/);
       await painted(page); await painted(page);
-      await expect(tile, `${how}: after it`).toBeInViewport({ ratio: 0.9 });
+      await expect(tile, `${how} at ${width}px: after it`).toBeInViewport({ ratio: 0.9 });
       if (how === 'focus') await expect(tile.locator('a')).toBeFocused();
       await page.unroute(SCRIPT);
     }
   });
 
-  test('a visitor who has moved on from a linked project is not pulled back to it', async ({ page }) => {
+  /** Where an element is on the screen. @param {import('@playwright/test').Locator} el */
+  const top = (el) => el.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  for (const [where, size] of /** @type {const} */ ([['a phone', { width: 390, height: 844 }], ['a desktop', { width: 1280, height: 800 }]])) {
     for (const late of [false, true]) {
-      const release = await hold(page, SCRIPT);
-      await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
-      await expect(page.locator('.ins-build#fundsicles')).toBeInViewport();
-      expect(await page.locator('.ins-build:visible').evaluateAll((all) => all.map((el) => el.id)), 'the linked project, before the script').toEqual(['fundsicles']);
-      const reading = page.locator('.closer .h2');
-      // With the wheel, as a visitor: until then the browser itself holds the page at the link.
-      await expect.poll(async () => { await page.mouse.wheel(0, 600); return reading.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }); }, { intervals: [250] }).toBe(true);
-      // Either the script comes now, or first the 3 s limit passes and every build is stacked.
-      if (late) await expect(page.locator('html')).not.toHaveClass(/js-wait/);
-      else { release(); await expect(page.locator('.ins')).toHaveClass(/is-ready/); }
-      await page.waitForTimeout(700); // a glide back, if any
-      await expect(reading, late ? 'after 3 s without it' : 'after the script').toBeInViewport();
-      release();
-      await page.unroute(SCRIPT);
+      test(`a visitor who reads on from a linked project keeps their place, on ${where}${late ? ', 3 s without the script' : ''}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        const release = await hold(page, SCRIPT);
+        // The 3 s limit passes when the test says so, not when a busy machine is slow.
+        await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => { if (ms === 3000) { Object.assign(window, { giveUp: run }); return 0; } return later(run, ms); }); });
+        await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
+        const build = page.locator('.ins-build#fundsicles');
+        await expect(build).toBeVisible();
+        const wait = page.locator('html.js-wait');
+        await expect(wait, 'the script is still on its way').toHaveCount(1);
+        expect(await page.locator('.ins-build:visible').evaluateAll((all) => all.map((el) => el.id)), 'the linked project, before the script').toEqual(['fundsicles']);
+        // Down to the end of the project's sheet, part of the project still on screen.
+        await expect.poll(async () => { await page.mouse.wheel(0, 120); return build.evaluate((el) => el.getBoundingClientRect().bottom < innerHeight * 0.7); }, { intervals: [100] }).toBe(true);
+        // Until the last turn of the wheel has been drawn.
+        await page.evaluate(() => new Promise((done) => { let last = -1, since = 0; const timer = setInterval(() => { if (scrollY !== last) { last = scrollY; since = performance.now(); } else if (performance.now() - since > 400) { clearInterval(timer); done(undefined); } }, 50); }));
+        const actions = build.locator('.ins-actions'), before = await top(actions);
+        if (late) {
+          await page.evaluate(() => /** @type {any} */ (window).giveUp());
+          await expect(wait).toHaveCount(0);
+          await expect(build, 'still the same project').toBeInViewport();
+        }
+        release();
+        await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+        await page.waitForLoadState('load');
+        await page.waitForTimeout(700); // a glide back, if any
+        await expect(page.locator('.is-current')).toHaveAttribute('id', 'fundsicles');
+        if (!late) expect(Math.abs(await top(actions) - before), 'pixels it moved').toBeLessThanOrEqual(40);
+        await expect(build).toBeInViewport();
+        // The address still names the project, so a reload or Back finds it.
+        await expect(page).toHaveURL(/#fundsicles$/);
+        await page.unroute(SCRIPT);
+      });
     }
-  });
+  }
 
   test('a tier with keyboard focus stays open', async ({ page }) => {
     const release = await hold(page, SCRIPT);

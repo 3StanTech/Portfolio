@@ -105,7 +105,7 @@ const ordered = groups.flatMap(({ projects }) => projects);
 <script is:inline>
   // Between 961 and 1079px the sheet lies below its capture, and every project's sheet is as tall
   // as the tallest (both tabs), so the page keeps its height while projects change. Measured here,
-  // before the first paint, and again by projects.js on a new width or when the fonts are in.
+  // before the first paint and when the fonts are in, and again by projects.js on a new width.
   // Only sheet content is copied: captures stay unloaded, and the copy has no minimum height, so a
   // reservation never feeds the next measurement.
   window.insReserve = function () {
@@ -131,12 +131,18 @@ const ordered = groups.flatMap(({ projects }) => projects);
     panel.style.setProperty('--ins-sheet-min-height', Math.ceil(tallest) + 'px');
   };
   window.insReserve();
+  if (document.fonts) document.fonts.ready.then(window.insReserve);
   // The build a link names shows from the first paint: a browser marks it as the page's target only
-  // once the page's script has run. A row pressed before then is marked by the browser at once.
+  // once the page's script has run. A row pressed before then is marked by the browser at once, and
+  // remembered (data-pressed) for projects.js until the visitor scrolls on.
   (function () {
-    const named = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (!named || !named.matches('.ins-build')) return;
-    named.classList.add('is-named');
-    document.querySelector('.ins-list').addEventListener('click', function () { named.classList.remove('is-named'); }, { once: true });
+    const ins = document.querySelector('.ins'), named = document.getElementById(location.hash.slice(1));
+    if (named && named.matches('.ins-build')) named.classList.add('is-named');
+    ins.querySelector('.ins-list').addEventListener('click', function (e) {
+      if (!e.target.closest('.ins-pick')) return;
+      ins.dataset.pressed = '';
+      if (named) named.classList.remove('is-named');
+    });
+    ['wheel', 'touchmove'].forEach(function (move) { addEventListener(move, function () { delete ins.dataset.pressed; }, { passive: true }); });
   })();
 </script>

@@ -195,8 +195,8 @@ for (const ins of $$('[data-ins]')) {
   });
   addEventListener('resize', () => { placeLens(); placeTab(builds[cur]); });
 
-  // The inline script in ProjectInspector.astro reserves the tallest sheet's height, once while the
-  // page is parsed; again here whenever the panel's width or the fonts change.
+  // The inline script in ProjectInspector.astro reserves the tallest sheet's height, while the
+  // page is parsed and when the fonts are in; again here whenever the panel's width changes.
   let measureQueued = false;
   const queueMeasure = () => { if (!measureQueued) { measureQueued = true; requestAnimationFrame(() => { measureQueued = false; window.insReserve?.(); }); } };
   if ('ResizeObserver' in window) {
@@ -206,20 +206,24 @@ for (const ins of $$('[data-ins]')) {
 
   const focused = builds.findIndex(build => build.contains(document.activeElement));
   const k = fromHash(), at = document.activeElement;
-  // A visitor who has scrolled on, or holds focus elsewhere, has left the linked build: stay with them.
-  const box = k >= 0 ? builds[k].getBoundingClientRect() : null;
-  const left = Boolean(box && scrollY > 0 && (box.bottom < 0 || box.top > innerHeight)) || Boolean(at && at !== document.body && !ins.contains(at));
-  // The browser goes to the address's fragment itself once this script has run, so it goes too.
-  if (left) history.replaceState(history.state, '', location.pathname + location.search);
+  // Nothing has scrolled the page yet unless the visitor did: then
+  // what they look at stays where it is, whatever this script folds away above it. A row
+  // pressed before this script came is still taking them to its build.
+  const pressed = k >= 0 && 'pressed' in ins.dataset, elsewhere = Boolean(at && at !== document.body && !ins.contains(at)), left = !pressed && (scrollY > 0 || elsewhere);
+  const across = (y) => builds.findIndex((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top <= y && r.bottom > y; });
+  const read = left ? [innerHeight / 2, 120, innerHeight - 40].map(across).find((i) => i >= 0) ?? -1 : -1, mark = read >= 0 ? builds[read] : $('.closer');
+  const was = mark?.getBoundingClientRect().top ?? 0;
+  if (left) window.keepAddress?.();
   ins.classList.add('is-ready');
   if (k >= 0) touring = false;
-  select(focused >= 0 ? focused : Math.max(k, 0), { swap: false });
+  select(focused >= 0 ? focused : read >= 0 ? read : Math.max(k, 0), { swap: false });
+  if (left && mark && focused < 0) scrollTo({ top: scrollY + mark.getBoundingClientRect().top - was, behavior: 'instant' });
   if (focused >= 0) {
     const target = document.activeElement;
     requestAnimationFrame(() => {
       if (target === document.activeElement) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
-  } else if (k >= 0 && !left && (!holdFocus || picks[k] === document.activeElement)) land(); // also a row pressed before this script came
+  } else if (k >= 0 && !left) land();
   setTour(touring);
-  if (document.fonts) document.fonts.ready.then(() => { placeLens(); placeTab(builds[cur]); adaptAll(); queueMeasure(); });
+  if (document.fonts) document.fonts.ready.then(() => { placeLens(); placeTab(builds[cur]); adaptAll(); });
 }

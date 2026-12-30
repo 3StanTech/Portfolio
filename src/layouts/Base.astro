@@ -96,13 +96,25 @@ const { resumeHref } = contact;
           if (!document.querySelector('[data-words]')) { if (document.readyState === 'loading') requestAnimationFrame(first); return; }
           root.style.setProperty('--late', Math.max(0, Math.min(700, now - 60)) + 'ms');
         });
+        // The browser goes to the address's fragment by itself when the page is done loading, however far
+        // the visitor has read by then: the fragment steps aside until that moment has passed.
+        window.keepAddress = function () {
+          const full = location.href;
+          if (document.readyState === 'complete' || !location.hash) return;
+          history.replaceState(history.state, '', location.pathname + location.search);
+          addEventListener('load', function () { setTimeout(function () { if (!location.hash) history.replaceState(history.state, '', full); }); }, { once: true });
+        };
         setTimeout(function () {
-          const build = document.querySelector('.ins:not(.is-ready)') && document.getElementById(location.hash.slice(1));
-          const box = build && build.getBoundingClientRect(), here = box && (!scrollY || (box.bottom > 0 && box.top < innerHeight));
+          const list = document.querySelector('.ins:not(.is-ready)');
+          if (!list) { root.classList.remove('js-wait'); return; }
+          const at = document.activeElement, moved = scrollY > 0 || (at && at !== document.body && !list.contains(at));
+          const mark = Array.prototype.filter.call(document.querySelectorAll('.ins-build, .closer'), function (el) { const r = el.getBoundingClientRect(); return r.height && r.bottom > 96; })[0];
+          const was = mark ? mark.getBoundingClientRect().top : 0;
           root.classList.remove('js-wait');
-          // Not for a visitor who has read on; nor may the browser go there itself when it is done loading.
-          if (here) build.scrollIntoView();
-          else if (build) history.replaceState(history.state, '', location.pathname + location.search);
+          const build = document.getElementById(location.hash.slice(1));
+          if (!moved) { if (build) build.scrollIntoView(); return; }
+          window.keepAddress();
+          if (mark) scrollTo({ top: scrollY + mark.getBoundingClientRect().top - was, behavior: 'instant' });
         }, 3000);
       })();
     </script>

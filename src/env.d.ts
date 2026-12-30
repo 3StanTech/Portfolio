@@ -1,6 +1,8 @@
 interface Window {
   /** Reserves the folding panels' open height (inline script in Base.astro). */
   rvReserve?: () => void;
+  /** Keeps the browser from going to the address's fragment once the visitor has read on (inline script in Base.astro). */
+  keepAddress?: () => void;
   /** Reserves the tallest project sheet's height (inline script in ProjectInspector.astro). */
   insReserve?: () => void;
 }

@@ -152,27 +152,30 @@ test('a slide under way ends at its tile the moment motion is switched off', { t
   await full(page);
   await page.getByRole('button', { name: 'Next build' }).click();
   await page.getByRole('button', { name: 'Next build' }).click();
+  const early = await page.locator('.rail').evaluate((rail) => rail.scrollLeft);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await painted(page);
   const read = () => page.locator('.rail').evaluate((rail) => rail.scrollLeft);
   const at = await read();
   expect((await full(page))[0]).toBe(names[2]);
   expect(await read(), 'it was there at once').toBe(at);
+  expect(at, 'it was still sliding').not.toBe(early);
 });
 
-test('whole tiles are never faded', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('whole tiles are never faded', { tag: '@chromium' }, async ({ page }) => {
   for (const width of [390, 768, 1080, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await full(page);
-    const { fade, first } = await page.locator('.rail').evaluate((rail) => {
-      // The mask's own length, worked out by the browser.
+    const { fade, first, dim } = await page.locator('.rail').evaluate((rail) => {
+      // The mask's own length, worked out by the browser, and each whole tile's own strength.
       const probe = rail.appendChild(document.createElement('i')); probe.style.cssText = 'position: absolute; width: var(--fade)';
       const wide = probe.getBoundingClientRect().width; probe.remove();
-      return { fade: wide, first: Math.min(...[...rail.children].map((li) => li.getBoundingClientRect()).filter((r) => r.left >= -1 && r.right <= innerWidth + 1).map((r) => r.left)) };
+      const whole = [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; });
+      return { fade: wide, first: Math.min(...whole.map((li) => li.getBoundingClientRect().left)), dim: Math.min(...whole.map((li) => Number(getComputedStyle(/** @type {Element} */ (li.firstElementChild)).opacity))) };
     });
     expect(fade, `at ${width}px, the first whole tile starts at ${first}`).toBeLessThanOrEqual(first + 1);
+    expect(dim, `at ${width}px`).toBeGreaterThan(0.98);
   }
 });
 

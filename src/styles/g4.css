@@ -41,6 +41,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
 a.glass, button.glass { color: var(--ink); }
 /* Every button turns its label and icon amber on hover; Email me is glass like the rest. */
 :is(.btn, a.glass[data-pill], button.glass[data-pill]):not(:disabled):is(:hover, :focus-visible) { color: var(--amber-soft); } /* readable while the glare passes under it (fx.css) */
+button.glass[data-glass='shade']:not(:disabled):is(:hover, :focus-visible) { color: var(--amber-light); } /* on a picture: lighter still, and no glare */
 
 /* ------------------------------ Island header ------------------------------ */
 .hdr { position: fixed; inset: 0 0 auto 0; z-index: 20; pointer-events: none; display: flex; justify-content: center; padding-top: 14px; }
@@ -91,8 +92,9 @@ a.glass, button.glass { color: var(--ink); }
 .pop.open > :nth-child(2) { transition-delay: 30ms; } .pop.open > :nth-child(3) { transition-delay: 60ms; } .pop.open > :nth-child(4) { transition-delay: 90ms; } .pop.open > :nth-child(5) { transition-delay: 120ms; }
 .pop .two { display: grid; gap: 3px; padding-block: 8px; }
 .pop .two small { font-size: 13px; color: rgb(255 255 255 / .74); }
-.pop > *:hover, .pop > *:focus-visible { background-color: rgb(255 255 255 / .07); color: var(--amber-soft); } /* the plain amber is too faint over a bright capture */
-.pop > *:is(:hover, :focus-visible) small { color: color-mix(in srgb, var(--amber-light) 85%, transparent); }
+.pop > *:hover, .pop > *:focus-visible { background-color: rgb(255 255 255 / .07); color: var(--amber-light); } /* the deeper ambers are too faint over a bright capture with the glare on it */
+.pop > *:is(:hover, :focus-visible) { --peak: .1; }
+.pop > *:is(:hover, :focus-visible) small { color: var(--amber-light); }
 .pop svg { width: 17px; height: 17px; opacity: .8; }
 
 /* Scroll edge: content dims under the floating bar, so glass labels stay legible. */
@@ -162,7 +164,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
 /* The row's edges: a tile dims and settles back while it crosses either edge (scroll-linked),
    over a wide eased fade (no straight-line start) that softens where the screen cuts it.
    The fade is a mask on the row itself, so nothing is painted over the galaxy. */
-.rail { --fade: min(clamp(48px, 12vw, 180px), var(--edge, var(--rail-pad))); /* never over a whole tile: home.js sets --edge */
+.rail { --fade: min(clamp(48px, 12vw, 180px), var(--edge, 0px)); /* never over a whole tile: home.js sets --edge */
   --fade-mask: linear-gradient(90deg,
     transparent 0, rgb(0 0 0 / .04) calc(var(--fade) * .12), rgb(0 0 0 / .14) calc(var(--fade) * .25),
     rgb(0 0 0 / .3) calc(var(--fade) * .38), rgb(0 0 0 / .5) calc(var(--fade) * .5), rgb(0 0 0 / .7) calc(var(--fade) * .62),
@@ -174,7 +176,7 @@ body[data-scrolled='true'] .edge-top { opacity: 1; }
   -webkit-mask-image: var(--fade-mask); mask-image: var(--fade-mask); }
 @supports (animation-timeline: view(inline)) {
   @media (prefers-reduced-motion: no-preference) {
-    .rail > li > .tile { animation: rail-dim linear both; animation-timeline: view(inline); }
+    .rail > li > .tile { animation: rail-dim linear both; animation-timeline: view(inline 0px); } /* the screen's edge, not the row's padding */
     @keyframes rail-dim {
       entry 0% { opacity: .22; scale: .9; }
       entry 100%, exit 0% { opacity: 1; scale: 1; }

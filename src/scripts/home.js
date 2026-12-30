@@ -63,14 +63,13 @@ if (rail && works) {
   // row has arrived and no finger is on it, a pos outside the real set shifts by one set
   // (identical pixels). Presses during a move add up, kept inside the copies.
   const at = () => Math.round((rail.scrollLeft - base()) / step());
-  const full = Math.floor((rail.clientWidth + 18) / step());
   // How many tiles are whole when one rests in the centre, and the space left of the first of them:
   // the fade at the row's edges (g4.css) stays inside it.
-  const whole = () => 2 * Math.floor((rail.clientWidth - real[0].offsetWidth) / 2 / step()) + 1;
+  const whole = () => 2 * Math.floor(Math.max(0, rail.clientWidth - real[0].offsetWidth) / 2 / step()) + 1;
   const fade = () => rail.style.setProperty('--edge', Math.max(0, (rail.clientWidth - whole() * step() + 18) / 2) + 'px');
   fade();
-  const lead = focused >= 0 && (focused < seen || focused >= seen + full) ? focused : seen;
-  let pos = Math.min(count - 1, lead + Math.max(0, Math.floor((full - 1) / 2))), pending = false, touching = false, settle = 0;
+  const shown = whole(), lead = focused >= 0 && (focused < seen || focused >= seen + shown) ? focused : seen;
+  let pos = Math.min(count - 1, lead + (shown - 1) / 2), pending = false, touching = false, settle = 0;
   // Start with the first build (or where the visitor was) as the leftmost full tile. The copies above turned on centre
   // snapping (g4.css); nothing may change the snapping after this, or the browser pulls the row
   // back to the tile it had snapped before.

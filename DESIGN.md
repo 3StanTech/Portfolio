@@ -83,7 +83,7 @@ components:
     class: ".pop.glass[data-glass=smoke][data-tier=regular]"
     rounded: "24px"
     glass: "clear over the sky, smoked over content"
-    hoverTextColor: "{colors.amber-soft}"
+    hoverTextColor: "{colors.amber-light}"
   kicker:
     class: ".mono.kicker"
     typography: "{typography.label}"
@@ -250,7 +250,7 @@ hover and focus for buttons). The approved exceptions are chosen in markup with 
 |---|---|---|
 | `smoke` | the island header bar and the contact menu | clear only over open sky, the hole and its rim; near-black smoked glass as soon as any text line, image or glass panel is behind it (geometric test in `site.js`) |
 | `thin` | the arrows and pause/play of Home's rail | thin clear glass with a hairline |
-| `shade` | the small controls that lie on a picture (the Inspector's arrows, pause/play and phone/desktop flip, the pause on an animated cover) | darker glass (56% of `--smoke`, 6px blur), so a white icon shows on any picture |
+| `shade` | the small controls that lie on a picture (the Inspector's arrows, pause/play and phone/desktop flip, a dialog's Close and the pause on an animated cover) | darker glass (60% of `--smoke`, 6px blur), so a white icon shows on any picture; light amber and no glare on hover |
 | `frosted` | the About stack panel | frosted, blurred glass |
 | (`[data-adapt]`) | the Inspector card | lens glass with a constant 16px blur and dimming, whose tint rises over a bright capture |
 

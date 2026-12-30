@@ -230,7 +230,7 @@ test.describe('project details', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('the picture that moves has a pause, and none where nothing moves', async ({ page }) => {
+  test('the picture that moves has a pause, and none where nothing moves', { tag: '@chromium' }, async ({ page }) => {
     await page.goto('/projects/#bubu-workout');
     await page.locator('.is-current .details').click();
     const dialog = page.locator('dialog.pm[open]'), shows = () => dialog.locator('.pm-media img').evaluate((img) => /** @type {HTMLImageElement} */ (img).currentSrc);
