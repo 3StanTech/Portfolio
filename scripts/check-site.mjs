@@ -127,10 +127,10 @@ for (const { file, url, html, dom } of pages) {
     if (from.getAttribute('media')) throw new Error(`The weight check cannot tell when a phone takes media="${from.getAttribute('media')}"`);
     return picked(from, from.getAttribute('sizes') ?? img.getAttribute('sizes') ?? '');
   });
-  const rare = text(dom.querySelector('body') ?? dom).replace(/[\s\x20-\x7e\u00b7\u00c9\u00e9\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/g, '');
-  const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s)))
-    // The full files, for characters the small ones leave out: accents are in the first, signs like the peso in the second.
-    || (/geist-latin-wght.*woff2$/.test(f) && /[\u00a1-\u00ff]/.test(rare)) || (/geist-latin-ext.*woff2$/.test(f) && /[^\u0000-\u00ff]/.test(rare)));
+  const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s))));
+  // And the full Geist files, for characters the small one leaves out: as in the browser, the last rule that holds one serves it.
+  const faces = [...html.matchAll(/@font-face\s*\{([^}]*Geist Variable[^}]*)\}/g)].map(([, rule]) => ({ file: rule.match(/url\(["']?([^)"']+)/)?.[1] ?? '', holds: (rule.match(/unicode-range:([^;]+)/)?.[1] ?? 'U+0-10FFFF').split(',').map((range) => range.trim().slice(2).split('-').map((hex) => parseInt(hex.replaceAll('?', '0'), 16))) }));
+  for (const sign of new Set(text(dom.querySelector('body') ?? dom))) { const at = sign.codePointAt(0) ?? 0, face = faces.findLast(({ holds }) => holds.some(([from, to = from]) => at >= from && at <= to)); if (face?.file) fonts.push(face.file); }
   for (const avif of [true, false]) {
     const weight = gzipSync(html).length + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
     if (process.env.WEIGHTS) console.log(file, avif ? 'avif' : 'no avif', weight);

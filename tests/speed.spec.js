@@ -18,7 +18,7 @@ const watch = () => {
 const lookout = () => {
   const look = () => {
     const h1 = document.querySelector('h1'), r = h1?.getBoundingClientRect(), cv = /** @type {HTMLCanvasElement | null} */ (document.querySelector('.bh-warp'));
-    const shown = h1?.textContent?.trim() && h1.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r && r.width > 0 && r.height > 20 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+    const shown = h1?.textContent?.trim() && h1.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && [...h1.querySelectorAll('.w')].every((word) => word.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && r && r.width > 0 && r.height > 20 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
     if (shown && document.readyState !== 'loading' && !document.documentElement.classList.contains('bh-cover')) {
       const k = cv ? cv.width / innerWidth : 1, ctx = cv?.checkVisibility() ? cv.getContext('2d') : null;
       const over = ctx ? [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]].map(([x, y]) => ctx.getImageData(x * k, y * k, 1, 1).data[3]) : [0];

@@ -19,9 +19,9 @@ const TARGET = [/^\/(projects|services|about)\/$/, /^\/projects\/[^/]+\/$/];
 
 export function startWarp() {
   const root = document.documentElement;
-  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null, lost = 0;
-  // A leave is over: the next page showed, was given up on, or a new leave takes its place.
-  const forget = () => { clearTimeout(lost); lost = 0; try { sessionStorage.removeItem('bh-arrive'); } catch {} };
+  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, raf = 0, run = null, lost = 0, going = null;
+  // A leave is over: this page is back, or a new leave takes its place. Nothing of it may still act.
+  const forget = () => { clearTimeout(lost); lost = 0; going = null; try { sessionStorage.removeItem('bh-arrive'); } catch {} };
   const pal = { page: color('--page'), hot: rgb('--rim-4'), white: rgb('--rim-5'), amber: rgb('--rim-3'), steel: rgb('--steel-light-rgb'), streak: rgb('--meteor') };
   const rand = mulberry(9);
   const streaks = Array.from({ length: 110 }, () => ({ a: rand() * 6.283, r0: rand(), z: 0.3 + 0.7 * rand(), c: rand() > 0.85 ? pal.steel : rand() > 0.85 ? pal.amber : pal.streak }));
@@ -95,7 +95,6 @@ export function startWarp() {
   // ---------- Arrive ----------
   function arrive() {
     const mode = root.dataset.bhArrive;
-    try { sessionStorage.removeItem('bh-arrive'); sessionStorage.setItem('bh-visited', '1'); } catch {}
     if (!root.classList.contains('bh-cover')) return;
     ensure();
     // An arrival too short to see is none: the page simply shows.
@@ -117,9 +116,10 @@ export function startWarp() {
     e.preventDefault();
     forget();
     let gone = false;
+    const me = going = {};
     // The page stays black until the next one shows; if that never happens (the visitor pressed
     // Stop, or the connection dropped), this one comes back.
-    const go = () => { if (gone) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
+    const go = () => { if (gone || going !== me) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
     // A second input during the leave goes straight on.
     addEventListener('pointerdown', go, { once: true, capture: true });
     addEventListener('keydown', go, { once: true, capture: true });

@@ -156,10 +156,10 @@ const faint = async (page, within = 'body') => {
     const [hi, lo] = [light(text), light(back)].sort((m, n) => n - m), ratio = (hi + 0.05) / (lo + 0.05);
     if (ratio < needs) found.push(`"${words}" has ${ratio.toFixed(2)}:1, needs ${needs}:1`);
     const due = Math.max(...text.map((c, i) => Math.abs(c - back[i]))), shows = change.sort((m, n) => m - n)[Math.floor(change.length * 0.995)];
-    // Thin letters never quite reach their colour; under 85% something lies over them, and what is
+    // Thin letters never quite reach their colour; under 95% something lies over them, and what is
     // left must be enough by itself.
     const share = Math.min(1, shows / due), seen = text.map((c, i) => back[i] + (c - back[i]) * share), [top, foot] = [light(seen), light(back)].sort((m, n) => n - m);
-    if (!fades && share < 0.85 && (top + 0.05) / (foot + 0.05) < needs) found.push(`"${words}" shows at ${Math.round(100 * share)}% of its colour`);
+    if (!fades && share < 0.95 && (top + 0.05) / (foot + 0.05) < needs) found.push(`"${words}" shows at ${Math.round(100 * share)}% of its colour`);
   }
   return { found, lines: lines.length, words: lines.map((line) => line.words) };
 };
@@ -175,7 +175,7 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
       <p style="position: absolute; top: 60px; left: 20px; width: 200px; background: #000; color: rgb(153 153 153); mask-image: linear-gradient(rgb(0 0 0 / .7) 0 0)">Dimmed a little</p>
       <div style="position: absolute; top: 0; left: 400px; width: 300px; height: 190px; overflow-y: auto"><p style="margin: 80px 0 600px; color: #000; mask-image: linear-gradient(rgb(0 0 0 / .3) 0 0)">Faded in a scroller</p></div></div>`));
     const { found } = await faint(page);
-    expect(found.map((line) => line.split('"')[1])).toEqual(expect.arrayContaining(['White on a picture', 'White on thin glass', 'Black behind a fade', 'Faded in a scroller']));
+    expect(found.map((line) => line.split('"')[1])).toEqual(expect.arrayContaining(['White on a picture', 'White on thin glass', 'Black behind a fade', 'Faded in a scroller', 'Dimmed a little']));
     expect(found.join()).not.toContain('Black on a picture');
   });
 

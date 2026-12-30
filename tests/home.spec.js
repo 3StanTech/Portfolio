@@ -7,10 +7,16 @@ test.beforeEach(({ page }) => visited(page));
 /** The tiles that are fully inside the row, left to right, once it has stopped moving. */
 const full = async (/** @type {Page} */ page) => {
   const read = () => page.locator('.rail').evaluate((rail) => ({ at: rail.scrollLeft, names: [...rail.children].filter((li) => { const r = li.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((li) => li.querySelector('strong')?.textContent ?? '') }));
-  // Still for three looks in a row, with a tile resting in the centre.
-  let last = -1, calm = 0;
-  const resting = () => page.locator('.rail').evaluate((rail) => { const mid = rail.clientWidth / 2; return Math.min(...[...rail.children].map((li) => { const r = li.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid); })) < 3; });
-  await expect.poll(async () => { const { at } = await read(); calm = at === last && await resting() ? calm + 1 : 0; last = at; return calm; }, { intervals: [100], timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  // Still for 300 ms with a tile resting in the centre, watched in the page itself: asking from
+  // outside again and again takes seconds where the browser draws slowly.
+  await page.locator('.rail').evaluate((rail) => new Promise((done) => {
+    let last = -1, since = 0;
+    const timer = setInterval(() => {
+      const mid = rail.clientWidth / 2, off = Math.min(...[...rail.children].map((li) => { const r = li.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid); }));
+      if (rail.scrollLeft !== last || off > 3) { last = rail.scrollLeft; since = performance.now(); }
+      else if (performance.now() - since > 300) { clearInterval(timer); done(undefined); }
+    }, 50);
+  }));
   const { names } = await read();
   expect(names.length, 'whole tiles on the screen').toBeGreaterThan(0);
   return names;

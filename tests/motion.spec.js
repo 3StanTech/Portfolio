@@ -71,7 +71,8 @@ for (const [what, prepare, ask] of CALM) {
     if (animated) expect(await moving(page), 'the animated picture plays by default').not.toEqual([]);
     await ask(page, true);
     await expect(page.locator(tour)).toHaveAttribute('aria-pressed', 'false');
-    await page.waitForTimeout(100);
+    // The one still frame may take a slow machine a moment to draw.
+    await expect.poll(() => change(page, moment(page)), { timeout: 3000 }).toBeLessThan(STILL);
     expect(await change(page, moment(page))).toBeLessThan(STILL);
     expect(await moving(page)).toEqual([]);
     // A jump inside the page is a jump, not a glide.
@@ -80,8 +81,7 @@ for (const [what, prepare, ask] of CALM) {
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => scrollY)).toBe(landed);
     await ask(page, false);
-    await page.waitForTimeout(100);
-    expect(await change(page, moment(page))).toBeGreaterThan(STILL);
+    await expect.poll(() => change(page, moment(page))).toBeGreaterThan(STILL);
   });
 
   test(`under ${what} nothing moves by itself and there is no entry cover`, async ({ page }) => {
@@ -266,6 +266,33 @@ test.describe('the page transition', () => {
     expect(await animating(page)).toEqual([]);
   });
 
+  test('of two links pressed in a row only the last is followed', async ({ page }) => {
+    await visited(page);
+    await page.goto('/');
+    /** @type {string[]} */
+    const asked = [];
+    await page.route(/\/(projects|about)\/$/, (route) => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 204 }); });
+    // Without a press before them, as assistive software clicks.
+    await page.evaluate(async () => {
+      const click = (/** @type {string} */ to) => /** @type {HTMLElement} */ (document.querySelector(`a[href="${to}"]`)).click();
+      click('/projects/'); await new Promise((done) => setTimeout(done, 100)); click('/about/');
+    });
+    await page.waitForTimeout(1500);
+    expect(asked).toEqual(['/about/']);
+  });
+
+  test('a press while the page opens shows it at once', async ({ page }) => {
+    const release = await hold(page, SCRIPT);
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = /** @type {any} */ ((/** @type {any} */ run, /** @type {number} */ ms) => later(run, String(run).includes('bh-cover') ? 60_000 : ms)); });
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('h1')).toBeAttached();
+    await page.mouse.wheel(0, 1);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
+    release();
+    await expect(page.locator('.contact')).toHaveClass(/is-ready/);
+    await expect(lid(page)).toBeHidden();
+  });
+
   test('leaving again after a page that never came gets its full time', async ({ page }) => {
     await visited(page);
     await page.goto('/');
@@ -281,13 +308,17 @@ test.describe('the page transition', () => {
   test('a script that comes after the cover has lifted does not cover the page again', async ({ page }) => {
     const release = await hold(page, SCRIPT);
     await page.addInitScript(() => {
-      const lids = { seen: 0 };
+      const lids = { seen: 0, bare: 0 };
       Object.assign(window, { lids });
-      const look = () => { if (document.querySelector('.bh-warp')?.checkVisibility()) lids.seen++; requestAnimationFrame(look); };
+      const look = () => { if (!lids.bare && document.body && getComputedStyle(document.body, '::after').content === 'none') lids.bare = performance.now(); if (document.querySelector('.bh-warp')?.checkVisibility()) lids.seen++; requestAnimationFrame(look); };
       requestAnimationFrame(look);
     });
     await page.goto('/', { waitUntil: 'commit' });
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body, '::after').content), { message: 'the cover lifts by itself' }).toBe('none');
+    await painted(page);
+    const bare = await page.evaluate(() => /** @type {any} */ (window).lids.bare);
+    expect(bare, 'the page was covered at first').toBeGreaterThan(300);
+    expect(bare, 'the cover is gone (ms)').toBeLessThan(1000);
     release();
     await expect(page.locator('.contact')).toHaveClass(/is-ready/);
     await page.waitForTimeout(500);

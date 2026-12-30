@@ -107,11 +107,14 @@ const { resumeHref } = contact;
         try {
           const d = document.documentElement, s = sessionStorage, c = navigator.connection;
           const reduce = matchMedia('(prefers-reduced-motion: reduce)'), lift = function () { d.classList.remove('bh-cover'); };
+          // Read once, here: a page whose script never comes must not leave them for the next one.
+          const a = s.getItem('bh-arrive'), first = !s.getItem('bh-visited');
+          s.removeItem('bh-arrive'); s.setItem('bh-visited', '1');
           if (reduce.matches || (c && c.saveData)) return;
-          const a = s.getItem('bh-arrive');
-          if (a || !s.getItem('bh-visited')) { d.classList.add('bh-cover'); d.setAttribute('data-bh-arrive', a ? 'warp' : 'full'); }
+          if (a || first) { d.classList.add('bh-cover'); d.setAttribute('data-bh-arrive', a ? 'warp' : 'full'); }
           setTimeout(lift, Math.max(0, 790 - performance.now()));
           reduce.addEventListener('change', lift);
+          ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (input) { addEventListener(input, lift, { once: true, passive: true, capture: true }); });
         } catch (e) {}
       })();
     </script>
