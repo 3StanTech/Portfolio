@@ -272,30 +272,23 @@ test.describe('the page transition', () => {
     /** @type {string[]} */
     const asked = [];
     await page.route(/\/(projects|about)\/$/, (route) => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 204 }); });
-    // Without a press before them, as assistive software clicks.
-    await page.evaluate(async () => {
-      const click = (/** @type {string} */ to) => /** @type {HTMLElement} */ (document.querySelector(`a[href="${to}"]`)).click();
-      click('/projects/'); await new Promise((done) => setTimeout(done, 100)); click('/about/');
-    });
-    await page.waitForTimeout(1500);
-    expect(asked).toEqual(['/about/']);
-    // And with real presses on the open island: quick, held past the end of the fade, and on a link
-    // that plays no transition.
-    for (const [second, held] of /** @type {[string, number][]} */ ([['About', 0], ['About', 500], ['Tristan Dolfo, home', 0], ['Tristan Dolfo, home', 500]])) {
+    // Clicked without a press, as assistive software does; pressed quickly; held past the end of the
+    // fade; and a second link that plays no transition. Timed in the page, by the clock the fade uses.
+    for (const [second, press, held] of /** @type {[string, boolean, number][]} */ ([['/about/', false, 0], ['/about/', true, 0], ['/about/', true, 500], ['/', false, 0], ['/', true, 500]])) {
       await page.goto('/services/');
-      await page.locator('.isl').hover();
-      const middle = async (/** @type {string} */ name) => { const box = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }).boundingBox(); if (!box) throw new Error(`No ${name}`); return /** @type {[number, number]} */ ([box.x + box.width / 2, box.y + box.height / 2]); };
-      await expect(page.locator('.isl')).toHaveAttribute('data-mode', 'expanded');
-      await page.waitForTimeout(700); // until it has grown
-      const from = await middle('Projects'), to = await middle(second);
       asked.length = 0;
-      await page.mouse.click(...from);
-      await page.mouse.move(...to); await page.mouse.down();
-      if (held) await page.waitForTimeout(held);
-      await page.mouse.up();
-      await page.waitForTimeout(1200);
-      expect(asked, `${second}, held ${held} ms`).toEqual(second === 'About' ? ['/about/'] : []);
-      if (second !== 'About') expect(new URL(page.url()).pathname).toBe('/');
+      await page.evaluate(async ([to, pressed, ms]) => {
+        const wait = (/** @type {number} */ time) => new Promise((done) => setTimeout(done, time)), link = (/** @type {string} */ href) => /** @type {HTMLElement} */ (document.querySelector(`.hdr nav a[href="${href}"]`));
+        link('/projects/').click();
+        await wait(60);
+        if (pressed) link(String(to)).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }));
+        if (ms) await wait(Number(ms));
+        setTimeout(() => link(String(to)).click()); // after this answer: the click may leave the page
+      }, /** @type {[string, boolean, number]} */ ([second, press, held]));
+      const what = `${second} ${press ? `pressed for ${held} ms` : 'clicked'}`;
+      if (second === '/') await expect(page, what).toHaveURL(/:\d+\/$/); else await expect.poll(() => asked.length, what).toBeGreaterThan(0);
+      await page.waitForTimeout(900); // time for the first link to act after all
+      expect(asked, what).toEqual(second === '/' ? [] : [second]);
     }
   });
 
