@@ -120,9 +120,10 @@ export function startWarp() {
     // The page stays black until the next one shows; if that never happens (the visitor pressed
     // Stop, or the connection dropped), this one comes back.
     const go = () => { if (gone || going !== me) return; gone = true; try { sessionStorage.setItem('bh-arrive', 'warp'); } catch {} location.href = url.href; lost = window.setTimeout(() => { hide(); forget(); }, DUR.lost); };
-    // A second input during the leave goes straight on.
-    addEventListener('pointerdown', go, { once: true, capture: true });
-    addEventListener('keydown', go, { once: true, capture: true });
+    // A second input during the leave goes straight on, unless it is on another link: that one counts.
+    const hurry = (/** @type {Event} */ press) => { const on = targetOf(press)?.closest('a[href]'); if (!on || on === a) go(); };
+    addEventListener('pointerdown', hurry, { once: true, capture: true });
+    addEventListener('keydown', hurry, { once: true, capture: true });
     play('leave', false, DUR.leave, go);
     setTimeout(go, DUR.leave + 400);
   });

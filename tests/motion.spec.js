@@ -279,6 +279,14 @@ test.describe('the page transition', () => {
     });
     await page.waitForTimeout(1500);
     expect(asked).toEqual(['/about/']);
+    // And with real presses, on two links of the open island.
+    asked.length = 0;
+    await page.goto('/');
+    await page.locator('.isl').hover();
+    const spots = await Promise.all(['Projects', 'About'].map(async (name) => { const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }); await link.hover(); return link.boundingBox(); }));
+    for (const spot of spots) if (spot) await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await page.waitForTimeout(1500);
+    expect(asked, 'with a mouse').toEqual(['/about/']);
   });
 
   test('a press while the page opens shows it at once', async ({ page }) => {

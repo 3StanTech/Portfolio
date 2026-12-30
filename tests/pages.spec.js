@@ -172,7 +172,7 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div style="position: fixed; inset: 0 0 auto; z-index: 9; height: 200px; background: linear-gradient(#ddd, #ddd)"><p style="margin: 90px 20px 0; color: rgb(255 255 255)">White on a picture</p>
       <p style="position: absolute; top: 140px; left: 20px; background: rgb(0 0 0 / .2); color: rgb(255 255 255 / .9)">White on thin glass</p><p style="position: absolute; top: 10px; left: 20px; color: #000">Black on a picture</p>
       <p style="position: absolute; top: 40px; left: 20px; color: #000; mask-image: linear-gradient(rgb(0 0 0 / .3) 0 0)">Black behind a fade</p>
-      <p style="position: absolute; top: 60px; left: 20px; width: 200px; background: #000; color: rgb(153 153 153); mask-image: linear-gradient(rgb(0 0 0 / .7) 0 0)">Dimmed a little</p>
+      <div style="position: absolute; top: 60px; left: 20px; width: 200px; background: #000"><p style="margin: 0; color: rgb(153 153 153); mask-image: linear-gradient(rgb(0 0 0 / .7) 0 0)">Dimmed a little</p></div>
       <div style="position: absolute; top: 0; left: 400px; width: 300px; height: 190px; overflow-y: auto"><p style="margin: 80px 0 600px; color: #000; mask-image: linear-gradient(rgb(0 0 0 / .3) 0 0)">Faded in a scroller</p></div></div>`));
     const { found } = await faint(page);
     expect(found.map((line) => line.split('"')[1])).toEqual(expect.arrayContaining(['White on a picture', 'White on thin glass', 'Black behind a fade', 'Faded in a scroller', 'Dimmed a little']));

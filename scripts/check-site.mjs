@@ -129,8 +129,8 @@ for (const { file, url, html, dom } of pages) {
   });
   const fonts = [...siteFiles].filter((f) => /geist-mono.*500.*woff2$/.test(f) || (/dm-serif.*basic.*woff2$/.test(f) && serif.some((s) => dom.querySelector(s))));
   // And the full Geist files, for characters the small one leaves out: as in the browser, the last rule that holds one serves it.
-  const faces = [...html.matchAll(/@font-face\s*\{([^}]*Geist Variable[^}]*)\}/g)].map(([, rule]) => ({ file: rule.match(/url\(["']?([^)"']+)/)?.[1] ?? '', holds: (rule.match(/unicode-range:([^;]+)/)?.[1] ?? 'U+0-10FFFF').split(',').map((range) => range.trim().slice(2).split('-').map((hex) => parseInt(hex.replaceAll('?', '0'), 16))) }));
-  for (const sign of new Set(text(dom.querySelector('body') ?? dom))) { const at = sign.codePointAt(0) ?? 0, face = faces.findLast(({ holds }) => holds.some(([from, to = from]) => at >= from && at <= to)); if (face?.file) fonts.push(face.file); }
+  const faces = [...html.matchAll(/@font-face\s*\{([^}]*Geist Variable[^}]*)\}/g)].map(([, rule]) => ({ file: rule.match(/url\(["']?([^)"']+)/)?.[1] ?? '', holds: (rule.match(/unicode-range:([^;]+)/)?.[1] ?? 'U+0-10FFFF').split(',').map((range) => range.trim().slice(2).split('-')).map(([from, to = from]) => [parseInt(from.replaceAll('?', '0'), 16), parseInt(to.replaceAll('?', 'f'), 16)]) }));
+  for (const sign of new Set(text(dom.querySelector('body') ?? dom))) { const at = sign.codePointAt(0) ?? 0, face = faces.findLast(({ holds }) => holds.some(([from, to]) => at >= from && at <= to)); if (face?.file) fonts.push(face.file); }
   for (const avif of [true, false]) {
     const weight = gzipSync(html).length + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
     if (process.env.WEIGHTS) console.log(file, avif ? 'avif' : 'no avif', weight);
