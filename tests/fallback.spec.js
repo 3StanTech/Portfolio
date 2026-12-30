@@ -193,8 +193,12 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
     await page.waitForTimeout(400);
     const before = await top(row);
     await expect(page.locator('html.js-wait')).toHaveCount(0);
-    expect(await top(row)).toBe(before);
+    expect(await top(row), 'after 3 s').toBe(before);
     release();
+    await expect(page.locator('.ins')).toHaveClass(/is-ready/);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(700);
+    expect(Math.abs(await top(row) - before), 'and when the script comes').toBeLessThanOrEqual(2);
   });
 
   test('a tier with keyboard focus stays open', async ({ page }) => {

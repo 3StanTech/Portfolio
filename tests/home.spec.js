@@ -1,5 +1,5 @@
 // Home: the hero, the endless work row with its tour, and the folding process rail.
-import { PHONE, test, expect, visited, painted } from './site.js';
+import { CALM, PHONE, test, expect, visited, painted } from './site.js';
 
 test.beforeEach(({ page }) => visited(page));
 /** @typedef {import('@playwright/test').Page} Page */
@@ -146,20 +146,22 @@ test.describe('the tour', { tag: '@chromium' }, () => {
 });
 
 test('a slide under way ends at its tile the moment motion is switched off', { tag: '@chromium' }, async ({ page }) => {
+  const [, prepare] = CALM[1];
+  await prepare(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   const names = await builds(page);
   await full(page);
-  await page.getByRole('button', { name: 'Next build' }).click();
-  await page.getByRole('button', { name: 'Next build' }).click();
-  const early = await page.locator('.rail').evaluate((rail) => rail.scrollLeft);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await painted(page);
-  const read = () => page.locator('.rail').evaluate((rail) => rail.scrollLeft);
-  const at = await read();
+  // All in one go, so the slide has only just begun however slow the machine is.
+  const { from, at } = await page.locator('.rail').evaluate((rail) => {
+    const next = /** @type {HTMLElement} */ (document.querySelector('.paddle[data-dir="1"]')), start = rail.scrollLeft;
+    next.click(); next.click();
+    /** @type {any} */ (window).meter(true);
+    return { from: start, at: rail.scrollLeft };
+  });
+  expect(at).toBeGreaterThan(from);
   expect((await full(page))[0]).toBe(names[2]);
-  expect(await read(), 'it was there at once').toBe(at);
-  expect(at, 'it was still sliding').not.toBe(early);
+  expect(await page.locator('.rail').evaluate((rail) => rail.scrollLeft), 'it was there at once').toBe(at);
 });
 
 test('whole tiles are never faded', { tag: '@chromium' }, async ({ page }) => {

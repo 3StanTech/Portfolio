@@ -211,7 +211,8 @@ for (const ins of $$('[data-ins]')) {
   // pressed before this script came is still taking them to its build.
   const pressed = k >= 0 && 'pressed' in ins.dataset, elsewhere = Boolean(at && at !== document.body && !ins.contains(at)), left = !pressed && (scrollY > 0 || elsewhere);
   const across = (y) => builds.findIndex((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top <= y && r.bottom > y; });
-  const read = left ? [innerHeight / 2, 120, innerHeight - 40].map(across).find((i) => i >= 0) ?? -1 : -1, mark = read >= 0 ? builds[read] : $('.closer');
+  const read = left ? [innerHeight / 2, 120, innerHeight - 40].map(across).find((i) => i >= 0) ?? -1 : -1, end = $('.closer');
+  const mark = read >= 0 ? builds[read] : end && end.getBoundingClientRect().top < innerHeight ? end : null; // none while the index is read: it does not move
   const was = mark?.getBoundingClientRect().top ?? 0;
   if (left) window.keepAddress?.();
   ins.classList.add('is-ready');
