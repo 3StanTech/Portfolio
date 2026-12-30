@@ -232,10 +232,11 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
   const icon = async (button) => {
     const linear = (/** @type {number} */ v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), light = (/** @type {number[]} */ [r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
     const ink = await button.evaluate((el) => {
-      const svg = [...el.querySelectorAll('svg')].find((one) => one.checkVisibility()); if (!svg) throw new Error('No icon shows');
+      const svg = [...el.querySelectorAll('svg')].find((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })); if (!svg) throw new Error('No icon shows');
       const cv = document.createElement('canvas'); cv.width = cv.height = 1; const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
       ctx.fillStyle = getComputedStyle(svg).color; ctx.fillRect(0, 0, 1, 1); const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-      return { rgb: [r, g, b], a: a / 255 };
+      let shows = 1; for (let up = /** @type {Element | null} */ (svg); up; up = up.parentElement) shows *= Number(getComputedStyle(up).opacity);
+      return { rgb: [r, g, b], a: a / 255 * shows };
     });
     await button.evaluate((el) => { for (const svg of el.querySelectorAll('svg')) svg.style.visibility = 'hidden'; });
     const { data } = await sharp(await button.screenshot()).extract({ left: 11, top: 11, width: 18, height: 18 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -266,6 +267,11 @@ test.describe('text is readable over what is behind it', { tag: '@chromium' }, (
         await page.locator('.is-current .details').press('Enter');
         await page.locator('dialog[open] .pm-media img').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
         expect(await icon(page.locator('dialog[open] .pm-close')), `${name}, Close with focus`).toBeGreaterThan(3);
+        const pause = page.locator('dialog[open] .pm-play');
+        if (await pause.count()) { // it hides under reduced motion, which these tests ask for
+          await pause.evaluate((el) => { el.style.display = 'grid'; });
+          expect(await icon(pause), `${name}, pause`).toBeGreaterThan(3);
+        }
         await page.keyboard.press('Escape');
       }
     }

@@ -143,6 +143,6 @@ const ordered = groups.flatMap(({ projects }) => projects);
       ins.dataset.pressed = '';
       if (named) named.classList.remove('is-named');
     });
-    ['wheel', 'touchmove'].forEach(function (move) { addEventListener(move, function () { delete ins.dataset.pressed; }, { passive: true }); });
+    ['wheel', 'touchmove', 'keydown'].forEach(function (move) { addEventListener(move, function () { delete ins.dataset.pressed; }, { passive: true }); });
   })();
 </script>

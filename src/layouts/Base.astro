@@ -101,14 +101,15 @@ const { resumeHref } = contact;
         window.keepAddress = function () {
           const full = location.href;
           if (document.readyState === 'complete' || !location.hash) return;
+          root.dataset.address = location.hash; // projects.js still reads it
           history.replaceState(history.state, '', location.pathname + location.search);
-          addEventListener('load', function () { setTimeout(function () { if (!location.hash) history.replaceState(history.state, '', full); }); }, { once: true });
+          addEventListener('load', function () { setTimeout(function () { delete root.dataset.address; if (!location.hash) history.replaceState(history.state, '', full); }); }, { once: true });
         };
         setTimeout(function () {
           const list = document.querySelector('.ins:not(.is-ready)');
           if (!list) { root.classList.remove('js-wait'); return; }
           const at = document.activeElement, moved = scrollY > 0 || (at && at !== document.body && !list.contains(at));
-          const mark = Array.prototype.filter.call(document.querySelectorAll('.ins-build, .closer'), function (el) { const r = el.getBoundingClientRect(); return r.height && r.bottom > 96; })[0];
+          const mark = Array.prototype.filter.call(document.querySelectorAll('.ins-build, .closer'), function (el) { const r = el.getBoundingClientRect(); return r.height && r.bottom > 96 && r.top < innerHeight; })[0]; // none while the list above is read: that does not move
           const was = mark ? mark.getBoundingClientRect().top : 0;
           root.classList.remove('js-wait');
           const build = document.getElementById(location.hash.slice(1));

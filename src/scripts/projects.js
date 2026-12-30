@@ -177,7 +177,7 @@ for (const ins of $$('[data-ins]')) {
   });
 
   // ---------- Deep links: /projects/#<slug> selects that build and stops the tour ----------
-  const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === location.hash);
+  const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === (location.hash || document.documentElement.dataset.address));
   const openHash = () => {
     const k = fromHash(); if (k < 0) return;
     setTour(false); select(k, { swap: false });

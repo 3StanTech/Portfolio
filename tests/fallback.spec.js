@@ -49,7 +49,7 @@ test.describe('without JavaScript, on a phone', () => {
   });
 });
 
-test('between 961 and 1079 pixels the sheet has its final height before the script comes', async ({ page }) => {
+test('between 961 and 1079 pixels the sheet has its final height before the script comes', { tag: '@chromium' }, async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 1400 });
   const release = await hold(page, SCRIPT);
   await page.goto('/projects/', { waitUntil: 'commit' });
@@ -162,17 +162,18 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
         await expect.poll(async () => { await page.mouse.wheel(0, 120); return build.evaluate((el) => el.getBoundingClientRect().bottom < innerHeight * 0.7); }, { intervals: [100] }).toBe(true);
         // Until the last turn of the wheel has been drawn.
         await page.evaluate(() => new Promise((done) => { let last = -1, since = 0; const timer = setInterval(() => { if (scrollY !== last) { last = scrollY; since = performance.now(); } else if (performance.now() - since > 400) { clearInterval(timer); done(undefined); } }, 50); }));
-        const actions = build.locator('.ins-actions'), before = await top(actions);
+        const actions = build.locator('.ins-actions'), before = await top(actions), start = await top(build);
         if (late) {
           await page.evaluate(() => /** @type {any} */ (window).giveUp());
           await expect(wait).toHaveCount(0);
-          await expect(build, 'still the same project').toBeInViewport();
+          expect(Math.abs(await top(build) - start), 'pixels it moved after 3 s').toBeLessThanOrEqual(2);
         }
         release();
         await expect(page.locator('.ins')).toHaveClass(/is-ready/);
         await page.waitForLoadState('load');
         await page.waitForTimeout(700); // a glide back, if any
         await expect(page.locator('.is-current')).toHaveAttribute('id', 'fundsicles');
+        await expect(page.locator('.ins-tour'), 'a linked project keeps the tour paused').toHaveAttribute('aria-pressed', 'false');
         if (!late) expect(Math.abs(await top(actions) - before), 'pixels it moved').toBeLessThanOrEqual(40);
         await expect(build).toBeInViewport();
         // The address still names the project, so a reload or Back finds it.
@@ -181,6 +182,20 @@ test.describe('a script that comes late leaves a visitor where they are', () => 
       });
     }
   }
+
+  test('3 s without the script do not move a visitor reading the list of projects', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await hold(page, SCRIPT);
+    await page.goto('/projects/#fundsicles', { waitUntil: 'commit' });
+    await page.locator('.ins-build#fundsicles').waitFor();
+    const row = page.locator('.ins-pick').nth(1);
+    await expect.poll(async () => { await page.mouse.wheel(0, 60); return page.evaluate(() => scrollY); }).toBeGreaterThan(50);
+    await page.waitForTimeout(400);
+    const before = await top(row);
+    await expect(page.locator('html.js-wait')).toHaveCount(0);
+    expect(await top(row)).toBe(before);
+    release();
+  });
 
   test('a tier with keyboard focus stays open', async ({ page }) => {
     const release = await hold(page, SCRIPT);
