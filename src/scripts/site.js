@@ -230,7 +230,9 @@ if (contactEl && more && pop) {
   const items = () => $$(':scope > a, :scope > button', pop);
   const isOpen = () => more.getAttribute('aria-expanded') === 'true';
   // The closed menu is inert at once, so its items cannot take focus while it animates shut.
+  let ht;
   const setPop = (open, { focusFirst = false } = {}) => {
+    clearTimeout(ht); // An explicit action supersedes any delayed hover decision.
     pop.style.setProperty('--bw', more.offsetWidth + 'px');
     pop.inert = !open;
     more.setAttribute('aria-expanded', String(open));
@@ -239,13 +241,12 @@ if (contactEl && more && pop) {
     if (open && focusFirst) items()[0]?.focus();
   };
   pop.inert = true;
-  let ht;
   const fine = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
   contactEl.addEventListener('pointerenter', (e) => { if (!fine(e)) return; clearTimeout(ht); ht = setTimeout(() => setPop(true), 90); });
   contactEl.addEventListener('pointerleave', (e) => { if (!fine(e)) return; clearTimeout(ht); ht = setTimeout(() => { if (!contactEl.contains(document.activeElement) || lastPointer === 'mouse') setPop(false); }, 280); });
-  more.addEventListener('click', () => {
-    if (lastPointer === 'mouse') return setPop(true);
-    setPop(!isOpen(), { focusFirst: lastPointer === 'keyboard' });
+  more.addEventListener('click', (e) => {
+    // A keyboard or assistive activation enters the menu even if hover already opened it.
+    setPop(!e.detail || lastPointer === 'mouse' || !isOpen(), { focusFirst: !e.detail });
   });
   const fallbackFocused = document.activeElement?.matches('.fallback-email');
   contactEl.classList.add('is-ready');
@@ -254,7 +255,10 @@ if (contactEl && more && pop) {
   contactEl.addEventListener('focusout', (e) => { if (isOpen() && !inside(contactEl, e.relatedTarget)) setPop(false); });
   document.addEventListener('click', (e) => { if (isOpen() && !inside(contactEl, e.target)) setPop(false); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen()) { setPop(false); more.focus(); }
+    if (e.key === 'Escape') {
+      clearTimeout(ht);
+      if (isOpen()) { setPop(false); more.focus(); }
+    }
     if (isOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && pop.contains(document.activeElement)) {
       e.preventDefault();
       const list = items(), k = list.findIndex((item) => item === document.activeElement);

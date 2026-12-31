@@ -22,9 +22,9 @@ quality of the portfolio itself is part of what they're judging.
 A freelance web-developer portfolio that converts small-business owners and
 decision-makers worldwide into inbound inquiries (email and phone). It exists to prove, by demonstration, that
 Tristan ships fast, polished, practical websites — the site itself is the
-strongest sample of the work. Success is a qualified inquiry landing in the
-inbox; the credibility signal to peers is a supporting outcome. This is a v1 on a
-free Netlify subdomain: static-first, no forms, one contact path.
+strongest sample of the work. Success is a qualified inquiry by email or phone. The static site runs on a
+Netlify subdomain with matching Vercel configuration. Visitors can email or call directly.
+There is no contact form.
 
 ## Brand Commitments
 
@@ -53,10 +53,10 @@ Canonical working projects currently on the site (see
 `src/content/projects/`): Omni-Reviewer, a study app built for a paying student client, with a
 sample-only public demo; Order Management System + CRM Dashboard, paid commercial
 work for an unnamed café, with a sample-data public demo; Herminia's Food as an
-art-directed commercial demo; Fundsicles, a commercial expense tracker with a
+event catering concept that simulates quote requests; Fundsicles, a commercial expense tracker with a
 sample-data public demo; Pearl Anniversary, an independent project with a public
-demo; The Big Thirty as a privacy-safe full-stack build
-backed by an isolated Netlify Blobs store; the Bubu Workout microsite; and RK Config, an
+demo; The Big Thirty as a full-stack demo with sample content
+in a dedicated Netlify Blobs store where visitors share edits; the Bubu Workout microsite; and RK Config, an
 open-source fork of KludgeKnight (GPL-3.0) for remapping Royal Kludge keyboards in the
 browser. Visible
 craft of the portfolio itself is also evidence. Do not fabricate testimonials,
@@ -69,9 +69,7 @@ pricing, or live-client claims beyond what these sources support.
    are the pitch, not afterthoughts.
 2. **Proof over claims.** The projects above and visible craft do the arguing. Each
    project is designed around its own audience, not a shared template.
-3. **One obvious next action.** The whole site funnels to a single verb — email or
-   call. No forms, no funnels, no dead ends; the contact path is never more than a
-   glance away.
+3. **One obvious next action.** Give visitors a clear route to email or call from every page.
 4. **Confident, never loud.** Bold type, decisive color, and purposeful motion —
    but readability wins every tie. Sharp, not noisy.
 5. **Warm the dark.** Black, glass and a hint of navy earn trust; amber, type, and plain human
@@ -83,6 +81,6 @@ pricing, or live-client claims beyond what these sources support.
   amber and steel accents and text on glass, on the dark theme.
 - Full keyboard operability with visible `:focus-visible` states, a skip link, and
   semantic landmarks.
-- `prefers-reduced-motion` is honored for every animation (reveal, hover, the galaxy).
+- `prefers-reduced-motion` and Save-Data suppress effects and start tours paused. Visitors can still use Play.
 - Mobile-first and fast on low-end devices over metered connections — phones are
   the primary device.

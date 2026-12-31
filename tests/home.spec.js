@@ -65,10 +65,10 @@ test('a resize in the middle of a move still arrives at the build it was going t
   await page.getByRole('button', { name: 'Next build' }).click();
   await page.getByRole('button', { name: 'Next build' }).click();
   await page.setViewportSize({ width: 1000, height: 900 });
-  await full(page);
-  const at = await centre();
-  expect(at.name).toBe(names[from + 2]);
-  expect(at.off).toBeLessThan(3);
+  await expect.poll(async () => {
+    const at = await centre();
+    return at.off < 3 ? at.name : null;
+  }, { message: 'centred build after resizing mid-move' }).toBe(names[(from + 2) % names.length]);
 });
 
 test('copied tiles stay out of Tab and screen readers but still open their build', async ({ page }) => {

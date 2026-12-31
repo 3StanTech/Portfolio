@@ -327,7 +327,7 @@ html:not(.js-wait) .ins:not(.is-ready) .ins-build + .ins-build { margin-top: 56p
 dialog.pm { margin: auto; padding: 0; width: 100%; max-width: min(640px, calc(100vw - 2rem)); max-height: 85vh; overflow: hidden;
   border-radius: 30px; corner-shape: superellipse(1.5); border: 0; background: var(--sheet); color: var(--ink); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 40px 90px -30px rgb(0 0 0 / .9); }
 dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.pm-inner { position: relative; display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; }
+.pm-inner { position: relative; display: flex; flex-direction: column; max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; }
 .pm-close.btn { position: absolute; top: 12px; right: 12px; z-index: 3; width: 44px; min-height: 44px; height: 44px; padding: 0; }
 .pm-media { position: relative; }
 .pm-play { --radius: 999; position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; color: var(--ink); cursor: pointer; }
@@ -335,10 +335,20 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 .pm-play[aria-pressed='true'] .i-play, .pm-play[aria-pressed='false'] .i-pause, .save-data .pm-play { display: none; } /* nothing plays under Save-Data */
 @media (prefers-reduced-motion: reduce) { .pm-play { display: none; } }
 .pm-close svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .6)); }
+/* Leave two lines of text even on a landscape phone. The picture gives up height
+   first. At extreme zoom the whole dialog can scroll instead of clipping its actions. */
 .pm-media { flex: 0 0 auto; max-height: 38vh; overflow: hidden; background: var(--stage); }
 .pm-media img { width: 100%; height: 100%; max-height: 38vh; object-fit: contain; object-position: center top; }
-.pm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair) transparent;
+.pm-body { box-sizing: content-box; flex: 1 1 auto; min-height: 2lh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair) transparent;
   display: flex; flex-direction: column; gap: 14px; padding: 24px 26px; }
+@media (max-height: 32rem) {
+  .pm-inner { height: 85vh; }
+  .pm-media { flex: 0 1 38vh; min-height: 68px; }
+  .pm-media img { position: absolute; inset: 0; }
+  .pm-body { flex-basis: 0; padding-block: 10px; }
+  .pm-inner .pm-actions { padding-block: 8px; row-gap: 4px; }
+  .pm-play { left: 12px; right: auto; }
+}
 .pm-body:focus-visible { outline: 2px solid var(--amber); outline-offset: -3px; }
 .pm-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; font: 500 11.5px/1.4 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .pm-body h2 { font: 700 30px/1.05 var(--f-display); letter-spacing: -.045em; }
@@ -601,7 +611,8 @@ dialog.pm .pm-blurb { color: var(--ink); font-weight: 600; }
 /* Only expose controls with a working interaction. */
 .contact:not(.is-ready), .isl-wrap:has(.contact.is-ready) .fallback-email,
 .ins.is-ready .fallback-heading, div.ins-cover .flip-hint { display: none; }
-.ins:not(.is-loaded) .ins-cover[aria-pressed='false'] .phone { display: none; } /* until the page has loaded (projects.js) */
+/* On a metered connection only fetch the phone view when requested. */
+:is(.ins:not(.is-loaded), .save-data .ins) .ins-cover[aria-pressed='false'] .phone { display: none; }
 div.ins-cover { cursor: default; }
 .fallback-email { display: inline-flex; align-items: center; padding: 0 10px; height: 44px;
   font: 600 15px/1 var(--f-body); color: var(--ink); text-decoration: none; border-radius: 999px; }

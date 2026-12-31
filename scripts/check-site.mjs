@@ -34,8 +34,21 @@ const idsOf = new Map(pages.map((p) => [p.url, new Set(p.dom.querySelectorAll('[
 const text = (/** @type {import('node-html-parser').HTMLElement} */ el) => el.text.replace(/\s+/g, ' ').trim();
 const origin = new URL(parseHtml(read('dist/index.html')).querySelector('link[rel=canonical]')?.getAttribute('href') ?? 'x:').origin;
 
+// A host switch must update every address search engines follow.
+const sitemap = '/sitemap-index.xml';
+if (!read('dist/robots.txt').split(/\r?\n/).includes(`Sitemap: ${origin}${sitemap}`)) fail('robots.txt', 'does not point at the sitemap on this host');
+const locations = (/** @type {string} */ path) => parseHtml(read(`dist${path}`)).querySelectorAll('loc').map(text);
+const listed = locations(sitemap).flatMap((link) => {
+  const url = new URL(link);
+  if (url.origin !== origin || !siteFiles.has(url.pathname)) { fail(sitemap, `unknown sitemap ${link}`); return []; }
+  return locations(url.pathname);
+});
+const expected = new Set(pages.filter(({ url }) => url !== '/404.html').map(({ url }) => origin + url));
+for (const link of listed) if (!expected.delete(link)) fail(sitemap, `unexpected or repeated page ${link}`);
+for (const link of expected) fail(sitemap, `missing page ${link}`);
+
 // ---------- Every page ----------
-/** Bytes a phone downloads before the load event, compressed. Slow 4G moves about 200 KB a second,
+/** Estimated compressed bytes for the initial view, including the largest project preview. Slow 4G moves about 200 KB a second,
  *  so this is what keeps every page under one second there (tests/speed.spec.js times it). */
 const PAGE_BUDGET = 125_000;
 const size = (/** @type {string} */ url) => {
@@ -108,7 +121,9 @@ for (const { file, url, html, dom } of pages) {
   const robots = all('meta').filter((m) => /^(robots|googlebot)$/i.test(m.getAttribute('name') ?? '')).flatMap((m) => (m.getAttribute('content') ?? '').toLowerCase().split(/[\s,]+/));
   if (is404 !== robots.some((word) => word === 'noindex' || word === 'none')) fail(file, 'only the 404 page is kept out of search');
   if (!is404 && attr('link[rel=canonical]', 'href') !== `${origin}${url}`) fail(file, 'canonical is not its own URL');
+  if (!is404 && attr('meta[property="og:url"]', 'content') !== origin + url) fail(file, 'share URL is not the canonical URL');
   const card = new URL(attr('meta[property="og:image"]', 'content') ?? 'x:');
+  if (attr('meta[name="twitter:image"]', 'content') !== card.href) fail(file, 'share image differs between platforms');
   const meta = card.origin === origin && siteFiles.has(card.pathname) ? await sharp(join(root, 'dist', card.pathname)).metadata() : null;
   if (meta?.format !== 'png' || meta.width !== 1200 || meta.height !== 630) fail(file, `share image ${card} is not a 1200 x 630 PNG on this site`);
 
@@ -131,8 +146,11 @@ for (const { file, url, html, dom } of pages) {
   // And the full Geist files, for characters the small one leaves out: as in the browser, the last rule that holds one serves it.
   const faces = [...html.matchAll(/@font-face\s*\{([^}]*Geist Variable[^}]*)\}/g)].map(([, rule]) => ({ file: rule.match(/url\(["']?([^)"']+)/)?.[1] ?? '', holds: (rule.match(/unicode-range:([^;]+)/)?.[1] ?? 'U+0-10FFFF').split(',').map((range) => range.trim().slice(2).split('-')).map(([from, to = from]) => [parseInt(from.replaceAll('?', '0'), 16), parseInt(to.replaceAll('?', 'f'), 16)]) }));
   for (const sign of new Set(text(dom.querySelector('body') ?? dom))) { const at = sign.codePointAt(0) ?? 0, face = faces.findLast(({ holds }) => holds.some(([from, to]) => at >= from && at <= to)); if (face?.file) fonts.push(face.file); }
+  // Any project can be the first view through a deep link. Budget the largest selected
+  // preview even though native lazy loading now skips the other, hidden builds.
+  const preview = Math.max(0, ...all('img.desk[loading=lazy]').map((img) => size(picked(img, img.getAttribute('sizes') ?? ''))));
   for (const avif of [true, false]) {
-    const weight = gzipSync(html).length + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
+    const weight = gzipSync(html).length + preview + [...new Set([...preloads, ...fonts, ...scripts, ...eager(avif)])].reduce((sum, f) => sum + size(f), 0);
     if (process.env.WEIGHTS) console.log(file, avif ? 'avif' : 'no avif', weight);
     if (weight > PAGE_BUDGET) fail(file, `needs ${Math.round(weight / 1000)} KB to load${avif ? '' : ' in a browser without AVIF'}; the budget is ${PAGE_BUDGET / 1000} KB`);
   }

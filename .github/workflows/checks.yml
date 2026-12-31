@@ -58,6 +58,9 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm test -- --project=${{ matrix.project }} --no-deps
+        env:
+          # The résumé generator launches Chrome directly. Use the runner's system installation.
+          CHROME: google-chrome
       - name: Keep the failure reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -47,7 +47,7 @@ const ordered = groups.flatMap(({ projects }) => projects);
       </div>
     </div>
 
-    {ordered.map((project, i) => {
+    {ordered.map((project) => {
       const d = project.data;
       const formatTag = formatTags[d.group];
       const liveLabel = d.liveLabel ?? 'View site';
@@ -55,7 +55,7 @@ const ordered = groups.flatMap(({ projects }) => projects);
         <article class="ins-build" id={d.slug} data-slug={d.slug} aria-labelledby={`${d.slug}-title`}>
           <div class="ins-cover-wrap">
             <div class="ins-cover">
-              <Image class="desk" src={d.shots.desktop} alt={`${d.title} on a desktop screen`} widths={[640, 960, 1280, 1600]} sizes="(max-width: 960px) 92vw, 52rem" loading={i === 0 ? 'eager' : 'lazy'} />
+              <Image class="desk" quality={70} src={d.shots.desktop} alt={`${d.title} on a desktop screen`} widths={[640, 960, 1080, 1280, 1600]} sizes="(max-width: 860px) calc(100vw - 32px), (max-width: 960px) calc(100vw - 48px), 52rem" loading="lazy" />
               <template data-scripted><Image class="phone" src={d.shots.phone} alt={`${d.title} on a phone screen`} widths={[390, 780]} sizes="14rem" loading="lazy" fetchpriority="low" /></template>
               <span class="flip-hint glass" data-glass="shade" data-kind="dark" data-tier="regular" data-pill aria-hidden="true"><svg class="to-phone"><use href="#i-handset" /></svg><svg class="to-desk"><use href="#i-desk" /></svg></span>
             </div>
@@ -132,11 +132,25 @@ const ordered = groups.flatMap(({ projects }) => projects);
   };
   window.insReserve();
   if (document.fonts) document.fonts.ready.then(window.insReserve);
+  // WebKit can send a pointermove at unchanged coordinates after fragment scrolling.
+  // Record the position even before enhancement. The row sees the previous position
+  // before this event bubbles up to the window.
+  addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'mouse') window.insMouse = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
   // The build a link names shows from the first paint: a browser marks it as the page's target only
   // once the page's script has run. A row pressed before then is marked by the browser at once, and
   // remembered (data-pressed) for projects.js until the visitor scrolls on.
+  // Match native fragment navigation both before and after enhancement. Try the
+  // literal ID first. A malformed escape in a shared link must not stop the controls.
+  window.insTarget = function () {
+    const id = (location.hash || document.documentElement.dataset.address || '').slice(1);
+    const literal = document.getElementById(id);
+    if (literal) return literal;
+    try { return document.getElementById(decodeURIComponent(id)); } catch { return null; }
+  };
   (function () {
-    const ins = document.querySelector('.ins'), named = document.getElementById(location.hash.slice(1));
+    const ins = document.querySelector('.ins'), named = window.insTarget();
     if (named && named.matches('.ins-build')) named.classList.add('is-named');
     ins.querySelector('.ins-list').addEventListener('click', function (e) {
       if (!e.target.closest('.ins-pick')) return;

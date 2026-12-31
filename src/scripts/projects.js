@@ -81,12 +81,16 @@ for (const ins of $$('[data-ins]')) {
     need('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt(need('.ins-body', build)), 60); });
   }
 
-  // The phone captures take part only once the page has loaded (or one is asked for): fetched
-  // earlier, the first one holds back the load event of a slow phone by a quarter of a second.
+  // Allow phone captures after window load or an explicit flip. With Save-Data,
+  // CSS keeps that capture hidden until the visitor explicitly switches views.
   const loaded = () => ins.classList.add('is-loaded');
   if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
 
+  // One preview means one pending hover. An explicit pick always supersedes it.
+  let hoverT = 0;
+  const cancelHover = () => { clearTimeout(hoverT); hoverT = 0; };
   const select = (i, { focus = false, swap = true } = {}) => {
+    cancelHover();
     i = (i + picks.length) % picks.length;
     if (i === cur) { if (focus) picks[i].focus({ preventScroll: true }); return; }
     cur = i;
@@ -119,15 +123,16 @@ for (const ins of $$('[data-ins]')) {
     // Hover shows the project without stopping the tour: the Inspector's pointer hold keeps
     // it still while the pointer is inside, and it resumes after the pointer leaves. Only a
     // pointer that moves counts: when the page lands on a build, rows slide under a resting one.
-    let hoverT = 0;
     b.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || hoverT) return;
+      const last = window.insMouse;
+      if (last && last.x === e.clientX && last.y === e.clientY) return;
       hoverT = window.setTimeout(() => {
         hoverT = 0;
         if (!panel.contains(document.activeElement) && !dialogOpen()) select(i);
       }, 160);
     });
-    b.addEventListener('pointerleave', () => { clearTimeout(hoverT); hoverT = 0; });
+    b.addEventListener('pointerleave', cancelHover);
     b.addEventListener('keydown', (e) => {
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
@@ -177,7 +182,10 @@ for (const ins of $$('[data-ins]')) {
   });
 
   // ---------- Deep links: /projects/#<slug> selects that build and stops the tour ----------
-  const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === (location.hash || document.documentElement.dataset.address));
+  const fromHash = () => {
+    const target = window.insTarget?.();
+    return target ? builds.indexOf(target) : -1;
+  };
   const openHash = () => {
     const k = fromHash(); if (k < 0) return;
     setTour(false); select(k, { swap: false });

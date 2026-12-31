@@ -1,6 +1,6 @@
 // The Projects Inspector, its details dialogs and the case-study section menu.
 import { readFileSync, readdirSync } from 'node:fs';
-import { CASES, PHONE, built, test, expect, visited, painted } from './site.js';
+import { CASES, PHONE, built, imageRequests, test, expect, visited, painted } from './site.js';
 
 test.beforeEach(({ page }) => visited(page));
 const entries = new URL('../src/content/projects/', import.meta.url);
@@ -74,7 +74,7 @@ test('hovering a row shows its build, but never takes the preview away from keyb
   await expect(cover).toBeFocused();
 });
 
-test('a row that slides under a resting pointer does not take the preview', { tag: '@chromium' }, async ({ page }) => {
+test('a row that slides under a resting pointer does not take the preview', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/projects/');
   const row = await page.locator('.ins-pick').nth(3).boundingBox().then((b) => /** @type {NonNullable<typeof b>} */ (b));
@@ -255,6 +255,7 @@ test.describe('project details', () => {
     // From the title, as when selecting its text; a drag from the picture would start a file drag.
     const title = await page.locator('dialog.pm[open] h2').boundingBox().then((b) => /** @type {NonNullable<typeof b>} */ (b));
     await page.mouse.move(title.x + 20, title.y + title.height / 2); await page.mouse.down(); await page.mouse.move(10, 10, { steps: 4 }); await page.mouse.up();
+    await expect(page.locator('dialog.pm[open]'), 'a cross-edge drag leaves the dialog open').toBeVisible();
     await page.locator('dialog.pm[open]').evaluate((el) => /** @type {HTMLElement} */ (el).click());
     await expect(page.locator('dialog.pm[open]')).toBeVisible();
   });
@@ -320,3 +321,61 @@ for (const route of CASES) {
     }
   });
 }
+
+test('short screens leave room to read project details and reach every action', async ({ page }) => {
+  await page.goto('/projects/');
+  for (const [width, height] of [[568, 320], [320, 480], [812, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const row of await page.locator('.ins-pick').all()) {
+      await press(row);
+      await page.locator('.is-current .details').press('Enter');
+      const dialog = page.locator('dialog.pm[open]');
+      await dialog.locator('img').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+      const room = await dialog.evaluate((el) => {
+        const body = /** @type {HTMLElement} */ (el.querySelector('.pm-body')), style = getComputedStyle(body);
+        const height = body.clientHeight - parseFloat(style.paddingBlockStart) - parseFloat(style.paddingBlockEnd);
+        const end = /** @type {Element} */ (el.querySelector('.pm-actions')).getBoundingClientRect().bottom;
+        const img = /** @type {Element} */ (el.querySelector('img'));
+        return { fits: img.clientHeight <= (img.closest('.pm-media')?.clientHeight ?? 0), readable: height >= 2 * parseFloat(style.lineHeight) - 1, actions: end <= el.getBoundingClientRect().bottom + 1 };
+      });
+      expect(room, `${width}×${height} ${await shown(page)}`).toEqual({ fits: true, readable: true, actions: true });
+      await page.keyboard.press('Escape');
+    }
+  }
+});
+
+test('a direct project link only downloads that build’s previews', async ({ page }) => {
+  const requests = imageRequests(page);
+  await page.goto('/projects/#fundsicles');
+  await page.locator('.is-current .desk').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+  expect(await requests(page.locator('.is-current .desk'))).not.toHaveLength(0);
+  const downloaded = await requests(page.locator('.ins-build:not(.is-current) img'));
+  expect(downloaded, 'unused captures on a deep link').toEqual([]);
+});
+
+test('encoded project links select the same build and a malformed escape leaves it usable', async ({ page }) => {
+  await page.goto('/projects/#%66undsicles');
+  expect(await shown(page)).toBe('fundsicles');
+  expect(await touring(page)).toBe('false');
+  await page.evaluate(() => { location.hash = '#%'; });
+  await painted(page);
+  expect(await shown(page)).toBe('fundsicles');
+  await page.evaluate(() => { location.hash = '#herminia%73'; });
+  await expect.poll(() => shown(page)).toBe('herminias');
+});
+
+test('a pending hover cannot undo an arrow-key selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.goto('/projects/');
+  const rows = page.locator('.ins-pick');
+  await rows.first().focus();
+  // Both inputs occur in one task, before the delayed hover can fire.
+  await rows.first().evaluate((row) => {
+    const rect = row.getBoundingClientRect();
+    row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: rect.left + 30, clientY: rect.top + 20 }));
+    row.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
+  });
+  await expect(rows.nth(1)).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(await rows.nth(1).getAttribute('aria-current'), 'keyboard selection survives pending hover').toBe('true');
+});

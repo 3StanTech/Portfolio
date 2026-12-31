@@ -57,3 +57,14 @@ export const hold = async (page, files) => {
 };
 /** The page's one script (Base.astro). */
 export const SCRIPT = '**/_astro/Base*.js';
+
+/** Track requests from navigation, including cancelled and unfinished image downloads.
+ *  @param {Page} page */
+export function imageRequests(page) {
+  const requested = new Set();
+  page.on('request', (req) => { if (req.resourceType() === 'image') requested.add(req.url()); });
+  return (/** @type {import('@playwright/test').Locator} */ images) => images.evaluateAll((els) =>
+    /** @type {HTMLImageElement[]} */ (els).flatMap((img) => [
+      img.src, ...img.srcset.split(',').filter(Boolean).map((entry) => new URL(entry.trim().split(/\s+/)[0], document.baseURI).href),
+    ])).then((urls) => urls.filter((url) => requested.has(url)));
+}
