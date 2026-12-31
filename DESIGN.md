@@ -1,6 +1,6 @@
 ---
 name: Tristan Portfolio
-description: A dark glass-and-starlight portfolio for a Philippines full-stack developer. Black page, clear lens glass, Geist type with one amber DM Serif italic accent word, a live galaxy with a black hole. Dark only.
+description: A dark glass-and-starlight portfolio for a Philippines full-stack developer. Black page, clear lens glass, Geist type with at most one amber DM Serif italic accent word per heading, a live galaxy with a black hole. Dark only.
 colors:
   page: "#000000"
   ink: "#F5F5F7"
@@ -59,13 +59,13 @@ typography:
     textColor: "{colors.amber}"
 rounded:
   pill: "999px"
-  panel: "26px to 34px (Glasswork --radius, unitless)"
+  panel: "26px to 34px (18px on Hiring, Glasswork --radius is unitless)"
   image: "20px to 26px, superellipse(1.5)"
   menu-item: "16px"
 spacing:
-  gutter: "24px (16px under 860px)"
+  gutter: "24px (16px at 860px and below)"
   maxw: "1200px"
-  section: "64px (48px under 860px)"
+  section: "64px (48px at 860px and below)"
   page-top: "clamp(120px, 16vh, 156px)"
 components:
   button-glass:
@@ -106,7 +106,7 @@ components:
     textColor: "{colors.steel-light}"
     hoverTextColor: "{colors.amber-light}"
   page-head:
-    class: ".p-head > .container.inner (kicker, .h1, .lead)"
+    class: ".p-head > .container.inner (kicker, .h1, optional .lead)"
     align: "center"
     padding: "clamp(120px, 16vh, 156px) 0 56px"
     titleSize: "clamp(48px, 1.5rem + 5vw, 100px)"
@@ -120,15 +120,15 @@ components:
     edge: "dims to 0.22 and settles back to 0.9 scale while crossing either edge of the row"
   bento:
     class: ".bento (grid holding .prail)"
-    columns: "3 (1 under 960px)"
+    columns: "3 (1 at 960px and below)"
     gap: "18px"
   process-rail:
     class: ".bento .prail.glass.rv"
     rounded: "34"
-    padding: "30px 44px 26px folded, 40px 44px 44px open (24px / 28px under 760px)"
+    padding: "30px 44px 26px folded, 40px 44px 44px open (24px / 28px at 760px and below)"
     fold: "descriptors fold until hover, keyboard focus or the touch \"+\" button; readable by screen readers while folded"
     line: "{colors.rail-a} to {colors.rail-b}, glow --rail-glow"
-    stepName: "Geist 700 44px (34px under 760px), {colors.amber}"
+    stepName: "Geist 700 44px (34px at 760px and below), {colors.amber}"
     node: "14px diamond on {colors.stage}"
   inspector:
     class: ".ins (ProjectInspector.astro)"
@@ -173,13 +173,13 @@ approved mock round). It is **dark only**: there is no light theme, no theme tog
   toward the hole's middle, which is fixed in the page. Pages change through a
   fall-in transition (`src/scripts/warp.js`).
 - Glass for controls and panels only: lens glass on Glasswork (MIT, `src/vendor/glasswork/`),
-  set in `src/styles/material.css`. The lens is mounted in every browser; Chromium draws the
-  rim refraction, elsewhere the same clear glass and light edge show without it.
-- Geist for everything, Geist Mono for labels, DM Serif Display italic amber for one accent word.
+  set in `src/styles/material.css`. Chromium draws the rim refraction. CSS keeps the glass and
+  light edge when the lens module or IntersectionObserver is unavailable.
+- Geist for everything, Geist Mono for labels, DM Serif Display italic amber for an optional accent word.
 - Amber is the one warm colour: accent words, kicker diamonds, hover, focus. Steel blue is
   the cool hint: links, the process rail, the galaxy's cool stars.
-- Motion is a fixed, owner-approved set (section 6); reduced motion and Save-Data stop it.
-- Every page is built and tested to load in under one second on a slow 4G phone (section 8).
+- Motion is a fixed, owner-approved set (section 6); reduced motion and Save-Data suppress effects and start tours paused.
+- Every page is built and tested to load in under one second on an emulated slow 4G phone (section 8).
 
 ## 2. Colors
 
@@ -225,8 +225,8 @@ fills, shadows, the black hole's interior darkening) may be written inline as
   The About page's quote is the one full serif line (in ink, not amber).
 - `src/styles/fonts.css` serves Geist and DM Serif italic from small files that hold basic
   Latin and the site's punctuation (a fixed list in `scripts/gen-fonts.mjs`, `npm run fonts`); any
-  other character falls back to the full Fontsource file. Geist is preloaded in `Base.astro`, DM Serif italic only on pages whose h1 has
-  an accent word (`accentHeading`).
+  other character falls back to the full Fontsource file. `Base.astro` preloads Geist and Geist Mono on every page.
+  It also preloads DM Serif italic when the h1 has an accent word (`accentHeading`).
 - Until they arrive, `Geist Fallback` and `DM Serif Fallback` (Arial and Georgia scaled to the same
   widths) hold the layout still.
 
@@ -263,9 +263,9 @@ element's height instead: a narrow rim under 60px, a wide one above.
 |---|---|
 | `clear` | small floating controls: buttons, the contact pill, photo frames |
 | `regular` | bars and panels with text: the island, tiles, the scope bento, Services tiers, the stack panel, menus, the case-study menu and diagram |
-| `thick` | dense reading surfaces and emphasis (the recommended Services tier) |
+| `thick` | the Inspector sheet and the recommended Services tier |
 
-Panels use Glasswork's unitless `--radius` (26 to 34); continuous corners
+Panels use Glasswork's unitless `--radius` (usually 26 to 34, 18 on Hiring) with continuous corners
 (`corner-shape: superellipse(1.5)`) where supported. The rim lens (refraction) mounts lazily,
 one per idle slot, as glass comes on screen (`site.js`); `data-lens="none"` opts a surface out
 (photo frames, sticky menus, diagrams) to save the pixel work.
@@ -276,16 +276,18 @@ one per idle slot, as glass comes on screen (`site.js`); `data-lens="none"` opts
 Lens-glass pills, 48px tall, Geist 650 16px, an 18px sprite icon. Compact contexts set their own
 height: 44px in the Project details actions and on the Projects sheet. The sheet's text
 actions and case-study breadcrumb links also have a minimum 44px hit height.
-Every button is glass, including Email me (an amber ring and amber text, never an amber
-fill). Hover and focus brighten the edge, add the warm glare sweep (the shimmer); hover
-also lifts it to 1.02; press scales to .97. Focus ring:
+Email me has an amber ring and amber text. The standard pills brighten and shimmer on hover
+or keyboard focus. Picture controls keep their shade without glare. Tabs and disclosure
+toggles use their own styles. The focus ring is
 2px amber, 3px offset. `CTA.astro` renders the standard row (Email me, Call, Résumé, GitHub).
 
 ### Island header and contact menu (`SiteHeader.astro`)
 A floating glass capsule: compact ("Tristan Dolfo · replies within a day"), expanded on hover
 or focus into the nav (Projects in amber text), mini while scrolling. "check me out" opens the
 glass contact menu (Email me, Copy email with a "Copied" check and live announcement, Call,
-Résumé, GitHub); Escape closes and returns focus. At 600px and below the open island drops Résumé and
+Résumé, GitHub). Keyboard activation focuses Email me even when hover already opened the menu.
+Escape cancels pending hover and returns focus when closing the menu. At 860px and below
+the compact face hides the reply time. At 600px and below the open island drops Résumé and
 the pill shrinks to its diamond so both fit a 360px screen. That shrink moves the centred island
 sideways under a still pointer; a leave reported at the pointer's last position is treated as
 that shift, so the hover holds until the pointer next moves (and ends then if it is off the island).
@@ -300,8 +302,10 @@ width and the logo's link never shrinks, so every engine opens the island at ful
 The contact panel stays within 12px viewport gutters and scrolls on short screens. Navigation stays expanded while focused. Before handlers load, show the links and a direct Email action. Each surface enables its own controls independently. Projects hold their finished layout with one build, the one the address names or else the first, for up to 3 s while the script loads, so the page does not jump and a row picked early shows its build at once; without the script every build is stacked with static images. The Home strip stays scrollable and disclosures start open.
 
 ### Page head (`.p-head`)
-Centred: `.mono.kicker`, `.h1`, `.lead`, top padding clamp(120px, 16vh, 156px) to clear the
-island. Projects, Services and 404 use it; About and the case studies use a left-aligned variant (About centres at 860px and below).
+Projects, Services and 404 centre the kicker and heading. Projects and 404 include a lead.
+Top padding is clamp(120px, 16vh, 156px) to clear the island. The 404 page increases bottom
+padding to 96px. About uses `.about-mast` and centres at 860px and below. Case studies
+use a left-aligned `.case-head`.
 
 ### Panels and rows
 - `.gpanel`: a glass panel's layout helper, padding clamp(22px, 2vw + 12px, 44px), radius 30
@@ -319,7 +323,7 @@ island. Projects, Services and 404 use it; About and the case studies use a left
 ### Home
 Hero (blur-up words and one amber sweep; the H1 is painted in the first frame), the selected
 work rail (one unnumbered glass tile per project, an endless row, 5s tour with pause/play, paddles,
-the Hiring panel left of the heading, "developer" in amber), the scope band (the process rail
+the Hiring panel left of the heading or after it at 760px and below, "developer" in amber), the scope band (the process rail
 alone: a steel-blue line and amber step names; its descriptors fold until hover, keyboard
 focus or the "+" button on touch, and stay readable to screen readers while folded), the closer.
 On mouse and pen devices folding panels reserve their open height (`site.js` `reserve()`), so
@@ -353,8 +357,10 @@ Without JavaScript the tiles stay a plain strip from the first one, with no padd
 ### Projects (signature): the Spotlight Inspector
 A typographic index on the left, the capture as a large stage, the details on a glass sheet
 over the capture (Stack and Outcome tabs, live link, case study, Project details), a 5s tour
-with pause/play, prev/next, a desktop/phone capture flip and `#slug` deep links. The phone captures
-are fetched once the page has loaded, or when one is asked for. Without JavaScript every
+with pause/play, prev/next, a desktop/phone capture flip and `#slug` deep links. Encoded fragments resolve to the same project as their plain IDs.
+Desktop captures load lazily so a direct link skips the hidden previews.
+Phone captures become eligible for lazy loading after page load or on request. With Save-Data
+the phone view loads only on request. Without JavaScript every
 build is stacked and complete. The index has no numbers: each build has a hollow amber
 diamond where the moving diamond rests, and the moving one fills the hollow one for the build
 on show; titles line up with the amber Client work and Personal Projects & Commissions labels.
@@ -401,13 +407,17 @@ Backdrop dismissal requires the same primary pointer gesture to start and finish
 the dialog, judged from the recorded press and release (not the click's pointer fields, which
 iOS reports as a mouse; a click with no press, `detail` 0, is ignored). A selection or drag that crosses its edge, or a cancelled gesture, keeps it open.
 Escape and Close dismiss it and return focus to its visible trigger.
+The dialog is at most 85vh tall. The text scrolls independently of the actions and has
+at least two lines of space. At heights up to 32rem the picture can shrink to 68px and
+the playback button moves to the left. When the contents still cannot fit, the entire
+dialog scrolls so the actions remain reachable.
 
 ## 6. Motion
 
 The set is fixed (owner's saved settings, extended by the black-hole FX round, 2026-11-16):
-the glare (shimmer) on every clickable glass button and panel, the tech pills and the contact
+the glare (shimmer) on eligible glass buttons and panels except shaded picture controls, the tech pills and the contact
 menu's items; soft amber hover; the play/pause morph; the Copied check; press feel; the cursor
-spotlight on glass panels; blur-up headline words (further along on a page that was slow to its first frame) with one amber sweep; depth tilt; the cursor
+spotlight on glass panels; blur-up headline words on Home and Projects (further along on a page that was slow to its first frame) with one amber sweep; depth tilt; the cursor
 lens; stars twinkling (amplitude 1.25, rate ×2.2) with cross glints on 12% of near stars, at about a quarter strength across the sky and up to 70% around the cursor and scroll; occasional shooting stars (curving
 into the hole and flaring at the rim when it fills the screen, straight and tilted away when the
 screen is mostly sky); stars just outside a rim smeared toward it; the black hole's soft rim
@@ -428,8 +438,8 @@ points falling to the centre and a dust spiral; the page transition; folding pan
   frame (no shooting stars, embers, sweep or ripple), and there is no transition cover; the process rail is
   fully drawn; the tours start paused; an animated capture shows its still twin. The sky, the tours,
   the rail, the captures and a transition in progress follow a change made mid-visit (`still()` and
-  `onStill()` in `space.js`). One-shot load effects (scroll reveal, the headline sweep) read the
-  setting at load. Lens mounting does not read it: the refraction is static.
+  `onStill()` in `space.js`). Scroll reveal and the headline sweep start only if motion is allowed at load.
+  The sweep also checks for a change before and during playback. Lens mounting does not read it: the refraction is static.
 - **Save-Data:** the same, also mid-visit; its styles hang on `.save-data`.
 - The hero is never hidden while fonts load (no intro wait). The transition's cover is the one
   allowed cover: it never blocks input and is gone within 0.95 s.
@@ -472,13 +482,16 @@ points falling to the centre and a dust spiral; the page transition; folding pan
 
 On an emulated slow 4G phone (1.6 Mbps, 150 ms round trips, slowed processor) every page paints its
 main content, uncovers its headline and finishes loading in under one second. `tests/speed.spec.js`
-times it on every change against a local server; a host that answers slowly adds its own delay.
+times cold visits against a local server. Host latency affects live results. At 390×844 the test
+measures largest contentful paint and load three times at 3× pixel density and the visible
+headline twice at 1×. CPU slowdown is 4× locally and 2× on CI. Each sample must pass within
+a run. A failed run gets one retry.
 What keeps it there, enforced by `npm run check:site`:
 
 - Styles are inlined in each page (`astro.config.mjs`), so only the HTML stands before first paint.
 - One script file per page, imported in `Base.astro`; the sky and the lens are fetched after it.
-- A page's HTML, fonts, script and the eager images a phone picks stay within 125 KB compressed, with
-  and without AVIF.
+- The compressed estimate for HTML, fonts, the entry script and eager images stays within
+  125 KB with and without AVIF. Projects also budgets for the largest selectable desktop preview.
 - Pictures only a script can show (phone captures, dialog covers) sit in templates, so a visitor without
-  JavaScript does not download them. Images below the first screen are lazy, except the first capture on Projects; the About portrait is
-  AVIF with a WebP fallback.
+  JavaScript does not download them. The About portrait (AVIF with WebP fallback) and case-study
+  covers load eagerly. The Home rail and Projects previews use native lazy loading.

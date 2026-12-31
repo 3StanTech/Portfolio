@@ -248,6 +248,7 @@ for (const [what, remove] of /** @type {[string, () => void][]} */ ([
     await page.addInitScript(remove);
     for (const route of ['/', '/projects/']) {
       await page.goto(route);
+      expect(errors, `uncaught errors on ${route} without ${what}`).toEqual([]);
       await page.getByRole('button', { name: 'check me out' }).press('Enter');
       await expect(page.locator('#contact-menu').getByRole('link', { name: 'Email me' })).toBeVisible();
       if (what === 'the clipboard') await expect(page.locator('[data-copy]')).toHaveCount(0);

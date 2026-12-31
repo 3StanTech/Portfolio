@@ -2,7 +2,7 @@
 // input, and stay locked to the page.
 import { readFileSync, readdirSync } from 'node:fs';
 import sharp from 'sharp';
-import { CALM, CASES, PHONE, SCRIPT, hold, test, expect, visited, painted } from './site.js';
+import { CALM, CASES, PHONE, SCRIPT, hold, imageRequests, test, expect, visited, painted } from './site.js';
 /** @typedef {import('@playwright/test').Page} Page */
 
 /** How much the sky and the hole change while `act` runs: the largest share of any canvas's drawn
@@ -85,6 +85,7 @@ for (const [what, prepare, ask] of CALM) {
   });
 
   test(`under ${what} nothing moves by itself and there is no entry cover`, async ({ page }) => {
+    const requests = imageRequests(page);
     await prepare(page);
     await page.goto('/404.html');
     await ask(page, true);
@@ -101,6 +102,14 @@ for (const [what, prepare, ask] of CALM) {
       expect(await animating(page), `${route} menu`).toEqual([]);
       await page.keyboard.press('Escape');
       if (route === '/projects/') {
+        if (what === 'Save-Data') {
+          const phone = page.locator('.is-current .phone');
+          expect(await requests(phone), 'no speculative phone capture on a metered connection').toEqual([]);
+          await page.locator('.is-current .ins-cover').click({ position: { x: 50, y: 50 } });
+          await phone.evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+          await expect(phone).toBeVisible();
+          expect(await requests(phone)).not.toHaveLength(0);
+        }
         await page.locator('.is-current [role=tab][aria-selected=false]').click();
         await painted(page);
         expect(await animating(page), 'a tab').toEqual([]);
@@ -200,6 +209,22 @@ test('the rims scroll with the page and nothing reads layout while drawing', asy
 
 test.describe('the page transition', () => {
   const lid = (/** @type {Page} */ page) => page.locator('.bh-warp');
+  test('a late script only gets the time left in the first second', async ({ page }) => {
+    // Pin the arrival to 600ms regardless of CPU speed. The full effect would run to 1300ms.
+    const start = new Date(2026, 0, 1);
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(new Date(+start + 1000));
+    const release = await hold(page, SCRIPT);
+    await page.goto('/about/', { waitUntil: 'commit' });
+    await page.locator('h1').waitFor({ state: 'attached' });
+    await page.clock.fastForward(600);
+    release();
+    await page.waitForLoadState();
+    expect(await lid(page).isVisible(), 'the late arrival started').toBe(true);
+    await page.clock.fastForward(390);
+    expect(await lid(page).isVisible(), 'arrival still covers the page after its deadline').toBe(false);
+  });
+
   test('never blocks input, ends at once under reduced motion, and leaves nothing behind', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'check me out' }).click();
@@ -357,4 +382,20 @@ test.describe('on a phone', () => {
     const shorter = async () => { await page.setViewportSize({ width: 390, height: 760 }); await painted(page); await painted(page); };
     expect(await change(page, shorter, '.sky', 300)).toBeLessThan(STILL);
   });
+});
+
+test('a still interior finishes redrawing after the page changes height', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/services/');
+  await ready(page);
+  // Move the lower rim a long way down without changing the viewport or scrolling.
+  const hole = page.locator('.bh-hole');
+  const height = () => hole.evaluate((el) => el.clientHeight);
+  const before = await height();
+  await page.locator('.svc-tiers').evaluate((el) => { el.style.paddingBottom = '2400px'; });
+  await expect.poll(height).toBeGreaterThan(before + 2000);
+  await page.waitForTimeout(600);
+  // A scroll notification with no actual movement must not reveal previously missing stars.
+  const redraw = async () => { await page.evaluate(() => window.dispatchEvent(new Event('scroll'))); await painted(page); };
+  expect(await change(page, redraw, '.bh-in'), 'the resized interior is already drawn').toBeLessThan(STILL);
 });

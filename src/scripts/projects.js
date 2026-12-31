@@ -81,8 +81,8 @@ for (const ins of $$('[data-ins]')) {
     need('.desk', cover).addEventListener('load', () => { if (builds[cur] === build) setTimeout(() => adapt(need('.ins-body', build)), 60); });
   }
 
-  // The phone captures take part only once the page has loaded (or one is asked for): fetched
-  // earlier, the first one holds back the load event of a slow phone by a quarter of a second.
+  // Allow phone captures after window load or an explicit flip. With Save-Data,
+  // CSS keeps that capture hidden until the visitor explicitly switches views.
   const loaded = () => ins.classList.add('is-loaded');
   if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
 
@@ -122,6 +122,8 @@ for (const ins of $$('[data-ins]')) {
     let hoverT = 0;
     b.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || hoverT) return;
+      const last = window.insMouse;
+      if (last && last.x === e.clientX && last.y === e.clientY) return;
       hoverT = window.setTimeout(() => {
         hoverT = 0;
         if (!panel.contains(document.activeElement) && !dialogOpen()) select(i);
@@ -177,7 +179,10 @@ for (const ins of $$('[data-ins]')) {
   });
 
   // ---------- Deep links: /projects/#<slug> selects that build and stops the tour ----------
-  const fromHash = () => builds.findIndex((b) => '#' + b.dataset.slug === (location.hash || document.documentElement.dataset.address));
+  const fromHash = () => {
+    const target = window.insTarget?.();
+    return target ? builds.indexOf(target) : -1;
+  };
   const openHash = () => {
     const k = fromHash(); if (k < 0) return;
     setTour(false); select(k, { swap: false });

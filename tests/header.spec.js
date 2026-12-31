@@ -50,6 +50,8 @@ for (const width of [320, 360, 390, 600, 861, 1440]) {
     await page.setViewportSize({ width, height: 700 });
     await page.goto('/services/');
     await page.evaluate(() => document.fonts.ready);
+    // WebKit can compress the logo link before measuring the width of a face.
+    await expect(page.locator('.face-expanded .brand'), 'logo link flex-shrink').toHaveCSS('flex-shrink', '0');
     for (const y of [0, 700]) {
       await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
       await painted(page);
@@ -84,7 +86,7 @@ test('the island re-measures itself when the window changes size', async ({ page
   }
 });
 
-test('the menu opens from the keyboard, closes with Escape and gives focus back', async ({ page }) => {
+test('the menu opens from the keyboard, closes with Escape and gives focus back', async ({ page, browserName }) => {
   await page.goto('/');
   const trigger = page.getByRole('button', { name: 'check me out' });
   await trigger.press('Enter');
@@ -97,9 +99,10 @@ test('the menu opens from the keyboard, closes with Escape and gives focus back'
   // Closed is closed at once: nothing in it can take focus while it animates shut.
   await trigger.press('Enter');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Tab');
+  // macOS WebKit uses Option-Tab to include links in keyboard navigation.
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   expect(await page.locator(menu).evaluate((el) => el.contains(document.activeElement)), 'focus went into the closed menu').toBe(false);
-  await expect(page.locator(':focus')).toHaveCount(1);
+  await expect(page.locator('main a[href^="mailto:"]').first()).toBeFocused();
 });
 
 test('under reduced motion the menu is complete the moment it opens', async ({ page }) => {
@@ -152,4 +155,50 @@ test('copying the address says so, then puts the label back', async ({ page, con
   await copy.click();
   await expect(copy).toContainText('Copy blocked');
   await expect(page.locator('[data-copy-status]')).toContainText('The address is');
+});
+
+test('Escape cancels pending hover and keyboard activation enters a hovered menu', async ({ page }) => {
+  await page.goto('/');
+  const trigger = page.locator('.cta-more');
+  // Leave no time between the pointer crossing the trigger and dismissal.
+  await trigger.evaluate((button) => {
+    button.parentElement?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    /** @type {HTMLElement} */ (button).click();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  expect(await trigger.getAttribute('aria-expanded'), 'Escape overrides hover').toBe('false');
+  await trigger.hover();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await trigger.press('Enter');
+  await expect(page.locator(menu).getByRole('link', { name: 'Email me' })).toBeFocused();
+});
+
+test('even a small label behind the island darkens its glass', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/services/');
+  await page.evaluate(() => document.fonts.ready);
+  const bar = page.locator(island);
+  const density = () => bar.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--density')));
+  await expect.poll(density).toBe(0);
+  // Put one existing line of text just inside the left edge, between sample points.
+  const box = await bar.boundingBox();
+  if (!box) throw new Error('No island');
+  await page.locator('main .kicker').evaluate((el, r) => {
+    el.textContent = 'I';
+    el.style.cssText = `position: fixed; left: ${r.x + 6}px; top: ${r.y + 14}px; display: block; width: 10px; font: 12px/1 sans-serif`;
+    window.dispatchEvent(new Event('scroll'));
+  }, box);
+  await expect.poll(density, { message: 'small text behind the island needs smoked glass' }).toBe(1);
+});
+
+test('a second pen tap dismisses the contact menu', async ({ page }) => {
+  await page.goto('/');
+  const trigger = page.locator('.cta-more');
+  for (const open of ['true', 'false']) {
+    await trigger.dispatchEvent('pointerdown', { pointerType: 'pen', isPrimary: true });
+    await trigger.dispatchEvent('pointerup', { pointerType: 'pen', isPrimary: true });
+    await trigger.dispatchEvent('click', { detail: 1 });
+    expect(await trigger.getAttribute('aria-expanded'), 'pen tap toggles the menu').toBe(open);
+  }
 });
