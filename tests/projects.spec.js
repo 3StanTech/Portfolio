@@ -363,3 +363,19 @@ test('encoded project links select the same build and a malformed escape leaves 
   await page.evaluate(() => { location.hash = '#herminia%73'; });
   await expect.poll(() => shown(page)).toBe('herminias');
 });
+
+test('a pending hover cannot undo an arrow-key selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.goto('/projects/');
+  const rows = page.locator('.ins-pick');
+  await rows.first().focus();
+  // Both inputs occur in one task, before the delayed hover can fire.
+  await rows.first().evaluate((row) => {
+    const rect = row.getBoundingClientRect();
+    row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: rect.left + 30, clientY: rect.top + 20 }));
+    row.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
+  });
+  await expect(rows.nth(1)).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(await rows.nth(1).getAttribute('aria-current'), 'keyboard selection survives pending hover').toBe('true');
+});

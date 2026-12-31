@@ -86,7 +86,11 @@ for (const ins of $$('[data-ins]')) {
   const loaded = () => ins.classList.add('is-loaded');
   if (document.readyState === 'complete') loaded(); else addEventListener('load', loaded, { once: true });
 
+  // One preview means one pending hover. An explicit pick always supersedes it.
+  let hoverT = 0;
+  const cancelHover = () => { clearTimeout(hoverT); hoverT = 0; };
   const select = (i, { focus = false, swap = true } = {}) => {
+    cancelHover();
     i = (i + picks.length) % picks.length;
     if (i === cur) { if (focus) picks[i].focus({ preventScroll: true }); return; }
     cur = i;
@@ -119,7 +123,6 @@ for (const ins of $$('[data-ins]')) {
     // Hover shows the project without stopping the tour: the Inspector's pointer hold keeps
     // it still while the pointer is inside, and it resumes after the pointer leaves. Only a
     // pointer that moves counts: when the page lands on a build, rows slide under a resting one.
-    let hoverT = 0;
     b.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || hoverT) return;
       const last = window.insMouse;
@@ -129,7 +132,7 @@ for (const ins of $$('[data-ins]')) {
         if (!panel.contains(document.activeElement) && !dialogOpen()) select(i);
       }, 160);
     });
-    b.addEventListener('pointerleave', () => { clearTimeout(hoverT); hoverT = 0; });
+    b.addEventListener('pointerleave', cancelHover);
     b.addEventListener('keydown', (e) => {
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }

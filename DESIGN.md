@@ -370,7 +370,7 @@ normal flow. The index stays beside the stage at 961–1079px; only this range r
 tallest sheet height across all builds and both tabs at the current stage width, using
 `--ins-sheet-min-height`; measuring runs only while that range matches and again when it starts
 matching. Measurement does not reveal inactive builds or load their captures.
-At 960px and below the index stacks above the stage. Touch picks and fragment links land the panel below the header. Arrows keep the selected row visible. Enter or Space focuses the preview. Hover cannot replace a keyboard-focused preview, and only a mouse that moves counts: a row that slides under a resting one selects nothing. A pen holds the tour and selects by a tap.
+At 960px and below the index stacks above the stage. Touch picks and fragment links land the panel below the header. Arrows keep the selected row visible. A pick cancels pending hover. Enter or Space focuses the preview. Hover cannot replace a keyboard-focused preview, and only a mouse that moves counts: a row that slides under a resting one selects nothing. A pen holds the tour and selects by a tap.
 
 ### Services
 Three glass tier panels (Business is `thick` with an amber inset hairline and the badge); each

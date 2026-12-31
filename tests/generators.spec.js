@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { chromium, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 
 const run = promisify(execFile);
@@ -55,8 +55,7 @@ test('a stalled résumé print times out without publishing a PDF', { tag: '@chr
     await mkdir(join(dir, 'scripts'));
     await copyFile('scripts/gen-resume.mjs', join(dir, 'scripts/gen-resume.mjs'));
     await writeFile(join(dir, 'resume/resume.html'), `<img src="http://127.0.0.1:${address.port}/wait">`);
-    const env = process.env.CI ? { ...process.env, CHROME: chromium.executablePath() } : process.env;
-    await expect(run(process.execPath, ['scripts/gen-resume.mjs'], { cwd: dir, env, timeout: 45_000 })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Résumé generation timed out') });
+    await expect(run(process.execPath, ['scripts/gen-resume.mjs'], { cwd: dir, timeout: 45_000 })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Résumé generation timed out') });
     for (const folder of [dir, join(dir, 'public')]) expect((await readdir(folder)).filter((f) => f.endsWith('.pdf'))).toEqual([]);
   } finally {
     server.close();
