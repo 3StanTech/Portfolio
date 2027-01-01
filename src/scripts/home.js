@@ -93,7 +93,7 @@ if (rail && works) {
   const idle = () => { clearTimeout(settle); settle = window.setTimeout(settled, 160); };
   rail.addEventListener('touchend', () => { touching = false; idle(); }, { passive: true });
   rail.addEventListener('touchcancel', () => { touching = false; }, { passive: true });
-  for (const t of ['pointerdown', 'wheel', 'keydown']) rail.addEventListener(t, () => { pending = false; }, { passive: true });
+  for (const t of ['pointerdown', 'wheel', 'keydown', 'focusin']) rail.addEventListener(t, () => { pending = false; }, { passive: true });
   if (native) rail.addEventListener('scrollend', settled);
   rail.addEventListener('scroll', () => { if (native) clearTimeout(settle); else idle(); }, { passive: true });
   // A resize mid-move keeps the target: jump to it in the new geometry, then settle.

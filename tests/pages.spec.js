@@ -356,3 +356,32 @@ test('page headings share one typeface, weight and letter spacing', async ({ pag
   }
   expect([...new Set(styles.values())], JSON.stringify([...styles])).toHaveLength(1);
 });
+
+for (const { route, selector, widths } of [
+  { route: '/', selector: '.rail > li:not([data-rail-copy]) a', widths: [1440, 667] },
+  { route: '/projects/fundsicles/', selector: '.case-toc a', widths: [390, 320] },
+]) {
+  test(`${route} keeps every tabbed link inside its scrolling row`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width === 667 ? 320 : 850 });
+      await page.goto(route);
+      await page.evaluate(() => document.fonts.ready);
+      const links = page.locator(selector);
+      expect(await links.count()).toBeGreaterThan(2);
+      await page.keyboard.press('Tab');
+      await links.first().focus();
+      for (const [i, link] of (await links.all()).entries()) {
+        if (i) await page.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+        await painted(page);
+        const room = await link.evaluate((el) => {
+          const row = /** @type {Element} */ (el.closest('.rail, .case-toc')).getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return Math.min(box.left - row.left, row.right - box.right);
+        });
+        expect(room, `${await link.innerText()} at ${width}px`).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
+}

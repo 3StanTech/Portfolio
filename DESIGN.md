@@ -334,7 +334,8 @@ The hero actions keep their full labels and DOM order: one row from 795px; two p
 600–794px; at 599px and below, Email and Call each occupy a row above the Résumé/GitHub pair.
 The phone hero starts at 88px top padding so Email remains above the fold at 320×568,
 360×780 and 390×844. Rail tiles narrow below 344px when needed to retain the
-neighbours' slivers and edge gutters.
+neighbours' slivers and edge gutters. When keyboard focus reaches a clipped tile, the row
+centres it.
 
 The selected work section sits under the hero's horizon arc: "selected work" clears the arc
 at every width: its row starts 142px below the top of the arc on desktop, so the rim passes above
@@ -358,6 +359,9 @@ Without JavaScript the tiles stay a plain strip from the first one, with no padd
 A typographic index on the left, the capture as a large stage, the details on a glass sheet
 over the capture (Stack and Outcome tabs, live link, case study, Project details), a 5s tour
 with pause/play, prev/next, a desktop/phone capture flip and `#slug` deep links. Encoded fragments resolve to the same project as their plain IDs.
+Choosing a row, using its arrow keys or paging through builds replaces the current fragment
+without adding a history entry. Holding an arrow updates the address on first press and
+release. Hover previews and the tour leave the address alone.
 Desktop captures load lazily so a direct link skips the hidden previews.
 Phone captures become eligible for lazy loading after page load or on request. With Save-Data
 the phone view loads only on request. Without JavaScript every
@@ -376,7 +380,10 @@ At 960px and below the index stacks above the stage. Touch picks and fragment li
 Three glass tier panels (Business is `thick` with an amber inset hairline and the badge); each
 has a mono tag, title, "Best for", a diamond list and a glass quote button aligned to the
 panel's foot. The diamond list folds like the process rail (hover, focus inside the tier, or
-the "+" on touch); side by side the folded tiers share one height, and only the open tier grows. "Every tier includes" chips sit centred below.
+the "+" on touch); side by side the folded tiers share one height, and only the open tier grows.
+The expanded list fits the full text. Changes to the visitor's font size refresh the
+reserved height even when the window stays the same size. The quote link stays in view
+after keyboard focus expands the tier. "Every tier includes" chips sit centred below.
 
 ### About
 Portrait in a clear glass frame beside the heading, lede and contact buttons; the serif aside
@@ -390,8 +397,8 @@ cover in a glass frame. Body: a sticky glass "On this page" menu (the current se
 amber diamond; it becomes a scrolling row at 860px and below), sections with `.sec-h`-scale headings,
 constraints and decisions as rows, the architecture SVG in a glass panel (nodes on `--stage`
 with `--hair-strong` outlines, steel-light lines), proof with amber checks.
-The scrolling menu has end padding beyond its edge fade so its last label remains readable;
-keyboard focus removes the fade.
+The scrolling menu has end padding beyond its edge fade so its last label remains readable.
+Keyboard focus removes the fade and brings the link and its outline fully into view.
 
 ### Closer and footer
 Every page but 404 ends in the closer (`Closer.astro`): an optional amber kicker, a large `.h2`

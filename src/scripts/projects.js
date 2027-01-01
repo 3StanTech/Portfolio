@@ -106,9 +106,28 @@ for (const ins of $$('[data-ins]')) {
 
   let landed = -Infinity;
   const land = () => requestAnimationFrame(() => { landed = performance.now(); (stacked.matches ? panel : ins).scrollIntoView({ block: 'start', behavior: scrollBehavior() }); });
-  const pick = (i, { focus = false, scroll = false } = {}) => {
+  // Write once on the first press and once on release. Updating history on every
+  // repeated keydown can exhaust WebKit's history limit before the final choice.
+  let pendingPick = null;
+  const share = (hash) => {
+    pendingPick = null;
+    if (location.hash !== hash) {
+      try { history.replaceState(history.state, '', hash); }
+      catch (error) {
+        // Keep navigation working even if the browser rejects a history change.
+        if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+      }
+    }
+  };
+  addEventListener('keyup', (e) => { if (pendingPick?.key === e.key) share(pendingPick.hash); });
+  addEventListener('blur', () => { if (pendingPick) share(pendingPick.hash); });
+  const pick = (i, { focus = false, scroll = false, repeatKey = '' } = {}) => {
     setTour(false);
     select(i, { focus });
+    // Only deliberate choices change the shared link. Hover and the tour use select directly.
+    const hash = '#' + encodeURIComponent(builds[cur].id);
+    if (repeatKey) pendingPick = { key: repeatKey, hash };
+    else share(hash);
     if (scroll && stacked.matches) land();
   };
 
@@ -135,7 +154,11 @@ for (const ins of $$('[data-ins]')) {
     b.addEventListener('pointerleave', cancelHover);
     b.addEventListener('keydown', (e) => {
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (d) { e.preventDefault(); pick(i + d, { focus: true }); picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
+      if (d) {
+        e.preventDefault();
+        pick(i + d, { focus: true, repeatKey: e.repeat ? e.key : '' });
+        picks[cur].scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
     });
   });
   need('.ins-prev', ins).addEventListener('click', () => pick(cur - 1));
@@ -187,6 +210,7 @@ for (const ins of $$('[data-ins]')) {
     return target ? builds.indexOf(target) : -1;
   };
   const openHash = () => {
+    pendingPick = null;
     const k = fromHash(); if (k < 0) return;
     setTour(false); select(k, { swap: false });
     land();
