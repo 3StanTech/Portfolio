@@ -42,7 +42,9 @@ test('a stalled résumé print times out without publishing a PDF', { tag: '@chr
   test.setTimeout(55_000);
   const dir = await mkdtemp(join(tmpdir(), 'resume-test-'));
   // Stall the load event in a real browser. Release the request even if the deadline regresses.
-  const server = createServer((_, res) => {
+  let reachedWait = false;
+  const server = createServer((req, res) => {
+    if (req.url === '/wait') reachedWait = true;
     const timer = setTimeout(() => res.end(), 36_000);
     res.on('close', () => clearTimeout(timer));
   });
@@ -56,6 +58,7 @@ test('a stalled résumé print times out without publishing a PDF', { tag: '@chr
     await copyFile('scripts/gen-resume.mjs', join(dir, 'scripts/gen-resume.mjs'));
     await writeFile(join(dir, 'resume/resume.html'), `<img src="http://127.0.0.1:${address.port}/wait">`);
     await expect(run(process.execPath, ['scripts/gen-resume.mjs'], { cwd: dir, timeout: 45_000 })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Résumé generation timed out') });
+    expect(reachedWait, 'Chrome reached the stalled image before the deadline').toBe(true);
     for (const folder of [dir, join(dir, 'public')]) expect((await readdir(folder)).filter((f) => f.endsWith('.pdf'))).toEqual([]);
   } finally {
     server.close();

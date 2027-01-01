@@ -86,3 +86,45 @@ test.describe('by touch', () => {
     });
   }
 });
+
+test('Tab keeps the quote in view after each tier opens', { tag: '@chromium' }, async ({ page }) => {
+  for (const [width, height, reduce] of [[1440, 850, 0], [667, 320, 0], [1440, 850, 1]]) {
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.setViewportSize({ width, height });
+    await page.goto('/services/');
+    await page.evaluate(() => document.fonts.ready);
+    const quotes = page.locator('.svc-tier a');
+    for (let i = 0; i < 30 && !await quotes.first().evaluate((a) => a === document.activeElement); i++) await page.keyboard.press('Tab');
+    for (const [i, quote] of (await quotes.all()).entries()) {
+      if (i) await page.keyboard.press('Tab');
+      await expect(quote).toBeFocused();
+      await settle(page);
+      const room = await quote.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return Math.min(box.top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), innerHeight - box.bottom);
+      });
+      expect(room, `tier ${i + 1} at ${width}px`).toBeGreaterThanOrEqual(5);
+    }
+  }
+});
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'folding' : 'without JavaScript', () => {
+    test.use({ javaScriptEnabled });
+    for (const width of [320, 1440]) test(`large text fits the open service tiers at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/services/');
+      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+      // Change only the font size after the initial layout. No viewport resize to help.
+      if (javaScriptEnabled) await painted(page);
+      await page.evaluate(() => { document.documentElement.style.fontSize = '24px'; });
+      if (javaScriptEnabled) await painted(page);
+      const start = await top(page);
+      for (const tier of await page.locator('.svc-tier').all()) {
+        if (javaScriptEnabled) { await tier.locator('h2').hover(); await settle(page); }
+        expect(await tier.locator('.dia').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+        expect(await top(page)).toBe(start);
+      }
+    });
+  });
+}

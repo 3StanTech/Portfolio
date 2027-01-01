@@ -16,12 +16,14 @@ test('a link to a build opens it, stops the tour, and works again when followed 
   await page.goto('/projects/#fundsicles');
   expect(await shown(page)).toBe('fundsicles');
   expect(await touring(page)).toBe('false');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => { location.hash = '#herminias'; });
   await expect.poll(() => shown(page)).toBe('herminias');
   // The same link once more, after looking at another build and scrolling away.
   await page.evaluate(() => document.querySelector('.closer .inner')?.insertAdjacentHTML('beforeend', '<a href="/projects/#herminias">Again</a>'));
-  await press(page.locator('.ins-pick:not([aria-current=true])').first());
+  await page.locator('.ins-pick:not([aria-current=true])').first().hover();
   await expect.poll(() => shown(page)).not.toBe('herminias');
+  expect(await page.evaluate(() => location.hash)).toBe('#herminias');
   await page.getByRole('link', { name: 'Again' }).click();
   await expect.poll(() => shown(page)).toBe('herminias');
   await expect(page.locator('.ins-build#herminias .ins-cover')).toBeInViewport({ ratio: 0.5 });
@@ -160,6 +162,7 @@ test.describe('the tour', { tag: '@chromium' }, () => {
     await page.locator('.ins').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const first = await shown(page);
     await expect.poll(() => shown(page), { timeout: 8000 }).not.toBe(first);
+    expect(await page.evaluate(() => location.hash)).toBe('');
     await page.locator('.ins-tour').press('Enter'); await page.locator('.ins-tour').press('Enter');
     expect(await touring(page)).toBe('true');
     const now = await shown(page);
@@ -378,4 +381,37 @@ test('a pending hover cannot undo an arrow-key selection', async ({ page }) => {
   await expect(rows.nth(1)).toBeFocused();
   await page.waitForTimeout(300);
   expect(await rows.nth(1).getAttribute('aria-current'), 'keyboard selection survives pending hover').toBe('true');
+});
+
+test('explicit picks replace the project address and survive reload', async ({ page }) => {
+  await page.goto('/projects/?from=work#fundsicles');
+  const length = await page.evaluate(() => history.length);
+  const bubu = page.locator('.ins-pick').filter({ hasText: 'Bubu' });
+  await bubu.click();
+  expect(await shown(page)).toBe('bubu-workout');
+  await expect(page).toHaveURL('/projects/?from=work#bubu-workout');
+  await page.reload();
+  expect(await shown(page)).toBe('bubu-workout');
+  await bubu.press('ArrowUp');
+  await expect(page).toHaveURL(`/projects/?from=work#${await shown(page)}`);
+  await page.locator('.ins-next').click();
+  await expect(page).toHaveURL('/projects/?from=work#bubu-workout');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+});
+
+test('holding an arrow updates the address on first press and release', async ({ page }) => {
+  await page.goto('/projects/?from=work');
+  await page.locator('.ins-pick').first().focus();
+  await page.keyboard.down('ArrowDown');
+  const first = await shown(page);
+  expect(await page.evaluate(() => location.hash)).toBe(`#${first}`);
+  await page.keyboard.down('ArrowDown');
+  await page.keyboard.down('ArrowDown');
+  const last = await shown(page);
+  expect(last).not.toBe(first);
+  expect(await page.evaluate(() => location.hash)).toBe(`#${first}`);
+  await page.keyboard.up('ArrowDown');
+  await expect(page).toHaveURL(`/projects/?from=work#${last}`);
+  await page.reload();
+  expect(await shown(page)).toBe(last);
 });

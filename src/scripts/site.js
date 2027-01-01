@@ -392,6 +392,22 @@ for (const dialog of /** @type {HTMLDialogElement[]} */ ($$('dialog.pm'))) {
   dialog.addEventListener('close', () => { backdropGesture = null; lastTrigger?.focus(); lastTrigger = null; });
 }
 
+// Native Tab scrolling can stop with only a sliver of a link visible. After the browser
+// has placed focus, move just the scrolling row and leave whole links where they are.
+for (const row of $$('.rail, .case-toc')) {
+  row.addEventListener('focusin', (e) => {
+    const link = targetOf(e);
+    if (!link?.matches('a:focus-visible')) return;
+    requestAnimationFrame(() => {
+      if (link !== document.activeElement) return;
+      const box = link.getBoundingClientRect(), bounds = row.getBoundingClientRect();
+      if (box.left < bounds.left + 5 || box.right > bounds.right - 5) {
+        row.scrollBy({ left: box.left - bounds.left + (box.width - bounds.width) / 2, behavior: 'instant' });
+      }
+    });
+  });
+}
+
 // ---------- Folding panels (Home process rail, Services tiers) ----------
 // One owner for each panel's state, so what is shown and what the "+" announces never differ:
 // a panel is open while it is pinned (the "+"), hovered by a mouse or pen, or holds keyboard
@@ -414,12 +430,24 @@ for (const panel of $$('.rv')) {
     else st.pinned = true;
     render();
   };
+  const focusPanel = (target) => {
+    if (!target?.matches(':focus-visible')) return;
+    st.focused = true; render();
+    // The quote moves down after the browser has scrolled to its folded position.
+    const details = $('.svc-details', panel);
+    if (details && target.matches('a')) requestAnimationFrame(async () => {
+      await Promise.allSettled(details.getAnimations().map((a) => a.finished));
+      if (target === document.activeElement && target.matches(':focus-visible')) {
+        target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+    });
+  };
   // Focus may have come before this script.
-  if (panel.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) { st.focused = true; render(); }
+  if (panel.contains(document.activeElement)) focusPanel(document.activeElement);
   panel.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, { passive: true });
   panel.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch' || !hoverDevice.matches) return; st.hovered = true; render(); });
   panel.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch' || !st.hovered) return; st.hovered = false; render(); });
-  panel.addEventListener('focusin', (e) => { if (!st.focused && targetOf(e)?.matches(':focus-visible')) { st.focused = true; render(); } });
+  panel.addEventListener('focusin', (e) => focusPanel(targetOf(e)));
   panel.addEventListener('focusout', (e) => { if (st.focused && !inside(panel, e.relatedTarget)) { st.focused = false; render(); } });
   tog?.addEventListener('click', toggle);
   panel.addEventListener('click', (e) => {
@@ -437,6 +465,18 @@ addEventListener('load', reserve);
 matchMedia('(hover: none)').addEventListener('change', reserve);
 let rvW = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== rvW) { rvW = innerWidth; reserve(); } });
+// Changing text size need not resize the viewport. The "Best for" paragraph uses
+// the list's body type and its height is independent of the fold animation.
+const fit = $('.svc-fit');
+if (fit && 'ResizeObserver' in window) {
+  let size = getComputedStyle(fit).fontSize;
+  new ResizeObserver(() => {
+    const next = getComputedStyle(fit).fontSize;
+    if (next === size) return;
+    size = next;
+    requestAnimationFrame(reserve);
+  }).observe(fit);
+}
 
 // ---------- Lenses and tint once the layout settles ----------
 setTimeout(() => { mountLenses(); adaptAll(); }, 700);

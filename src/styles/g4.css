@@ -400,7 +400,7 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 .svc-fit { color: var(--ink-soft); line-height: 1.5; }
 .svc-fit strong { color: var(--ink); font-weight: 650; }
 .svc-tier .dia { padding-top: 18px; border-top: 1px solid var(--hair); line-height: 1.45; }
-.svc-tier .btn { align-self: flex-start; margin-top: auto; max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
+.svc-tier .btn { align-self: flex-start; margin-top: auto; max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; scroll-margin-block: 10px; }
 .svc-includes { display: grid; justify-items: center; gap: 16px; margin-top: 48px; text-align: center; }
 .svc-includes .stack { justify-content: center; }
 .svc-plus { color: var(--ink-soft); font-size: 15px; }
@@ -537,9 +537,14 @@ dialog.pm::backdrop { background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blu
 .prail.rv.is-open { padding-block: 40px 44px; }
 .prail.rv.is-open li { grid-template-rows: var(--name) 30px 1fr; }
 .prail.rv.is-open li > p { opacity: 1; translate: 0 0; transition-delay: 80ms; }
-.svc-tier.rv .dia { max-height: 0; overflow: hidden; opacity: 0; padding-top: 0; margin-block: -9px; border-top-color: transparent;
-  transition: max-height 480ms var(--fx-expo), opacity 320ms ease, padding-top 480ms var(--fx-expo), margin-block 480ms var(--fx-expo), border-color 320ms ease; }
-.svc-tier.rv.is-open .dia { max-height: 320px; opacity: 1; padding-top: 18px; margin-block: 0; border-top-color: var(--hair); }
+/* The open track fits the text at every font size. Cancel the extra flex gap below
+   the folded list so the top of the grid stays put when the script starts. */
+.svc-details { display: grid; grid-template-rows: 0fr; margin-bottom: -18px;
+  transition: grid-template-rows 480ms var(--fx-expo), margin-bottom 480ms var(--fx-expo); }
+.svc-tier.rv .dia { min-height: 0; overflow: hidden; opacity: 0; padding-top: 0; border-top-color: transparent;
+  transition: opacity 320ms ease, padding-top 480ms var(--fx-expo), border-color 320ms ease; }
+.svc-tier.is-open .svc-details { grid-template-rows: 1fr; margin-bottom: 0; }
+.svc-tier.rv.is-open .dia { opacity: 1; padding-top: 18px; border-top-color: var(--hair); }
 /* Phone: the steps stack (name beside its node, text below), so the fold is two rows. */
 @media (max-width: 760px) {
   .bento .prail.rv { padding-block: 24px; }
@@ -560,7 +565,8 @@ html.rv-still .rv, html.rv-still .rv * { transition: none !important; } /* while
    what is below it, and visitors without JavaScript see every descriptor. */
 :is(html.rv-probe, html:not(.rv-ready)) .bento .prail.rv { padding-block: 40px 44px; }
 :is(html.rv-probe, html:not(.rv-ready)) .prail.rv li { grid-template-rows: var(--name) 30px 1fr; row-gap: 14px; }
-:is(html.rv-probe, html:not(.rv-ready)) .svc-tier.rv .dia { max-height: 320px; padding-top: 18px; margin-block: 0; }
+:is(html.rv-probe, html:not(.rv-ready)) .svc-details { grid-template-rows: 1fr; margin-bottom: 0; }
+:is(html.rv-probe, html:not(.rv-ready)) .svc-tier.rv .dia { padding-top: 18px; }
 html:not(.rv-ready) .rv { margin-bottom: 0; }
 html:not(.rv-ready) .prail.rv li > p, html:not(.rv-ready) .svc-tier.rv .dia { opacity: 1; translate: 0 0; border-top-color: var(--hair); }
 html:not(.rv-ready) .rv-tog { display: none; }
