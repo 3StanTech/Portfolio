@@ -10,7 +10,7 @@
 // or if the PDF is not exactly one page.
 
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,7 +20,6 @@ const source = pathToFileURL(join(root, 'resume', 'resume.html')).href;
 const out = join(root, 'Tristan_Dolfo_Resume.pdf');
 const publicCopy = join(root, 'public', 'Tristan_Dolfo_Resume.pdf');
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const port = 9300 + Math.floor(Math.random() * 500);
 const families = [
   ['Geist', '400 10px "Geist"'],
   ['Geist Mono', '400 10px "Geist Mono"'],
@@ -36,7 +35,7 @@ const browser = spawn(
     '--no-first-run',
     '--no-default-browser-check',
     `--user-data-dir=${profile}`,
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     'about:blank',
   ],
   { stdio: 'ignore' },
@@ -44,7 +43,11 @@ const browser = spawn(
 
 const controller = new AbortController();
 const { signal } = controller;
-const deadline = setTimeout(() => controller.abort(new Error('Résumé generation timed out after 30s')), 30_000);
+/** @type {WebSocket | undefined} */
+let ws;
+const deadline = setTimeout(() => controller.abort(new Error(ws
+  ? 'Résumé generation timed out after 30s'
+  : 'Chrome did not expose a DevTools page within 30s')), 30_000);
 /** @type {Promise<void>} */
 const exited = new Promise(resolve => {
   browser.once('error', (/** @type {NodeJS.ErrnoException} */ err) => {
@@ -56,8 +59,6 @@ const exited = new Promise(resolve => {
     resolve();
   });
 });
-/** @type {WebSocket | undefined} */
-let ws;
 const pending = new Map();
 const aborted = new Promise((_, reject) => {
   signal.addEventListener('abort', () => {
@@ -70,17 +71,27 @@ const aborted = new Promise((_, reject) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function pageSocketUrl() {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${port}/json`, { signal })).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page.webSocketDebuggerUrl;
-    } catch {
-      signal.throwIfAborted();
+  // Chrome binds a free port and records it in this run's private profile.
+  // The complete first line and the page can arrive separately. Both share the print deadline.
+  const file = join(profile, 'DevToolsActivePort');
+  let port;
+  for (;;) {
+    signal.throwIfAborted();
+    if (!port) {
+      try { port = readFileSync(file, 'utf8').match(/^(\d+)\r?\n/)?.[1]; }
+      catch (err) { if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) throw err; }
+    }
+    if (port) {
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${port}/json`, { signal })).json();
+        const page = list.find((t) => t.type === 'page');
+        if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
+      } catch {
+        signal.throwIfAborted();
+      }
     }
     await sleep(100);
   }
-  throw new Error('Chrome did not expose a DevTools page');
 }
 
 async function run() {
